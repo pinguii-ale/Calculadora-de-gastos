@@ -89,6 +89,13 @@
 
   /* ---------- ENCABEZADO Y NAVEGACIÓN ---------- */
   .barra-superior { display: flex; justify-content: flex-end; }
+  .barra-volver { display: flex; justify-content: flex-start; }
+  .boton-volver {
+    padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface); color: var(--ink); font-weight: 600;
+  }
+  .boton-volver:hover { background: var(--tint); }
+  .registro[hidden], .encabezado[hidden], .navegacion[hidden], .barra-superior[hidden] { display: none; }
   .encabezado { text-align: center; display: grid; gap: 6px; margin-top: -4px; }
   .navegacion { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pestanas {
@@ -319,7 +326,7 @@
   </header>
 
   <!-- REGISTRO: foto, nombre y hojas de registro. Cada hoja tiene su propio Inicio, Reportes y Editar. -->
-    <section class="card">
+    <section class="card registro">
       <h2>Registro</h2>
       <div class="registro-cuerpo">
         <div class="avatar-wrap">
@@ -543,6 +550,10 @@
 
   <!-- ===================== PÁGINA: EDITAR (categorías y apariencia) ===================== -->
   <div class="vista" data-vista="editar" hidden>
+
+    <div class="barra-volver">
+      <button class="boton-volver" type="button" id="volver" aria-label="Volver">← Volver</button>
+    </div>
 
     <!-- CREAR CATEGORÍA -->
     <section class="card">
@@ -982,11 +993,18 @@
   // 4. PÁGINAS: muestra Inicio, Reportes o Editar según el enlace
   // =====================================================
   const PAGINAS = ['inicio', 'reportes', 'editar'];
+  let ultimaPagina = 'inicio';     // la página desde la que entraste a Editar
 
   function mostrarPagina() {
     // "#categorias" es el nombre anterior de la página Editar; sigue funcionando
     const pedida = location.hash.slice(1) === 'categorias' ? 'editar' : location.hash.slice(1);
     const destino = PAGINAS.includes(pedida) ? pedida : 'inicio';
+    // Al entrar a Editar solo se ve Editar: se ocultan el encabezado, el registro y las pestañas
+    if (destino !== 'editar') ultimaPagina = destino;
+    const enEditar = destino === 'editar';
+    document.querySelectorAll('.barra-superior, .encabezado, .registro, .navegacion').forEach((el) => {
+      el.hidden = enEditar;
+    });
     document.querySelectorAll('[data-vista]').forEach((vista) => {
       vista.hidden = vista.dataset.vista !== destino;
     });
@@ -997,6 +1015,11 @@
     window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', mostrarPagina);
+
+  // El botón Volver regresa a la página desde la que entraste a Editar
+  document.addEventListener('click', (evento) => {
+    if (evento.target.closest('#volver')) location.hash = ultimaPagina;
+  });
 
   // =====================================================
   // 5. DIBUJAR: toma los datos y arma lo que ves en pantalla
