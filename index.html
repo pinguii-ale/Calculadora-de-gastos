@@ -88,6 +88,7 @@
   .nota[hidden] { display: none; }
 
   /* ---------- ENCABEZADO Y NAVEGACIÓN ---------- */
+  .barra-superior { display: flex; justify-content: flex-end; }
   .encabezado { text-align: center; display: grid; gap: 6px; margin-top: -4px; }
   .navegacion { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pestanas {
@@ -308,23 +309,16 @@
 </style>
 
 <div class="wrap">
+  <div class="barra-superior">
+    <a class="boton-editar" href="#editar" data-destino="editar">Editar</a>
+  </div>
+
   <header class="encabezado">
     <h1>Calculadora de gastos</h1>
     <p class="sub">Anota gastos e ingresos, controla tus deudas y lleva tus ahorros.</p>
   </header>
 
-  <nav class="navegacion" aria-label="Páginas">
-    <div class="pestanas">
-      <a href="#inicio" data-destino="inicio">Inicio</a>
-      <a href="#reportes" data-destino="reportes">Reportes</a>
-    </div>
-    <a class="boton-editar" href="#editar" data-destino="editar">Editar</a>
-  </nav>
-
-  <!-- ===================== PÁGINA: INICIO (lo que se edita) ===================== -->
-  <div class="vista" data-vista="inicio">
-
-    <!-- REGISTRO: foto, nombre y hojas de registro -->
+  <!-- REGISTRO: foto, nombre y hojas de registro. Cada hoja tiene su propio Inicio, Reportes y Editar. -->
     <section class="card">
       <h2>Registro</h2>
       <div class="registro-cuerpo">
@@ -358,6 +352,16 @@
       </form>
       <p class="estado" id="estado-hoja" role="status"></p>
     </section>
+
+  <nav class="navegacion" aria-label="Páginas">
+    <div class="pestanas">
+      <a href="#inicio" data-destino="inicio">Inicio</a>
+      <a href="#reportes" data-destino="reportes">Reportes</a>
+    </div>
+  </nav>
+
+  <!-- ===================== PÁGINA: INICIO (lo que se edita) ===================== -->
+  <div class="vista" data-vista="inicio">
 
     <!-- MIS CUENTAS -->
     <section class="card">
