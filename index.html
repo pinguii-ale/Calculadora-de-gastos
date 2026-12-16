@@ -246,6 +246,8 @@
   }
   .estado { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 0.9375rem; }
   .estado.error { color: var(--danger); }
+  .aviso-campo { margin: 0; font-size: 0.8125rem; color: var(--danger); }
+  input.falta, select.falta { border-color: var(--danger); }
   .previa { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 0.9375rem; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -1029,18 +1031,38 @@
   function porcentaje(parte, total) {
     return total > 0 ? Math.min(100, Math.round((parte / total) * 100)) : 0;
   }
-  // Antes de agregar algo: todas las casillas visibles deben estar llenas. Si falta alguna, dice cuáles.
+  // Antes de agregar algo: todas las casillas visibles deben estar llenas.
+  // Si falta alguna, el aviso aparece debajo de esa casilla.
   function revisarCampos(estado, campos) {
-    const vacias = campos
-      .filter(([id]) => {
-        const campo = $(id).closest('.campo');
-        return !(campo && campo.hidden) && !$(id).value.trim();
-      })
-      .map(([, nombre]) => nombre);
-    if (vacias.length === 0) return true;
-    mostrarEstado(estado, `Falta llenar: ${vacias.join(', ')}.`, true);
-    return false;
+    let primera = null;
+    campos.forEach(([id]) => {
+      const input = $(id);
+      const campo = input.closest('.campo');
+      if (!campo || campo.hidden || input.value.trim()) return;
+      input.classList.add('falta');
+      let aviso = campo.querySelector('.aviso-campo');
+      if (!aviso) {
+        aviso = document.createElement('p');
+        aviso.className = 'aviso-campo';
+        campo.appendChild(aviso);
+      }
+      aviso.textContent = 'Falta llenar esta casilla.';
+      if (!primera) primera = input;
+    });
+    if (estado) mostrarEstado(estado, '', false);
+    if (primera) primera.focus();
+    return !primera;
   }
+  // Cuando se llena una casilla marcada, se quita su aviso
+  function quitarFalta(evento) {
+    const input = evento.target;
+    if (!input.classList || !input.classList.contains('falta') || !input.value.trim()) return;
+    input.classList.remove('falta');
+    const aviso = input.closest('.campo') && input.closest('.campo').querySelector('.aviso-campo');
+    if (aviso) aviso.remove();
+  }
+  document.addEventListener('input', quitarFalta);
+  document.addEventListener('change', quitarFalta);
 
   // Foto de una hoja: la imagen si existe, o la inicial de su nombre
   function avatarHtml(hoja, clase) {
