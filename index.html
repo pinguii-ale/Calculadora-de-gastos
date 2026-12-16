@@ -1,0 +1,891 @@
+<title>Calculadora de gastos</title>
+<meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos. Se registran movimientos con descripción, valor, categoría y cuenta. Cada cuenta es en efectivo o digital, y la página muestra el saldo de cada una, el total en efectivo y en digital, y el balance. Sirve como presupuesto mensual sencillo y como primer proyecto para aprender a programar.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+  /* Diseño: una columna angosta. Primero el resumen, luego las cuentas,
+     el desglose, el formulario para anotar, las categorías y al final la lista. */
+
+  /* ---------- COLORES Y LETRAS (todo el diseño sale de estas variables) ---------- */
+  :root {
+    --bg: #EEF3F1;
+    --surface: #FFFFFF;
+    --ink: #13201D;
+    --muted: #586763;
+    --line: #D5DFDB;
+    --tint: #E3F1ED;
+    --accent: #0A7564;
+    --accent-ink: #FFFFFF;
+    --ok: #1E7B3A;
+    --danger: #B3261E;
+
+    --font-display: 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0F1715; --surface: #17211E; --ink: #E8F0ED; --muted: #9AAAA5;
+      --line: #27352F; --tint: #1B2B27; --accent: #3FC1A8; --accent-ink: #06201B;
+      --ok: #6FD39A; --danger: #F2867F;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0F1715; --surface: #17211E; --ink: #E8F0ED; --muted: #9AAAA5;
+    --line: #27352F; --tint: #1B2B27; --accent: #3FC1A8; --accent-ink: #06201B;
+    --ok: #6FD39A; --danger: #F2867F;
+    color-scheme: dark;
+  }
+
+  /* ---------- BASE ---------- */
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 28px 56px;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 20px; }
+  h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
+  h1 { font-size: 1.75rem; line-height: 1.15; }
+  h2 { font-size: 1.05rem; }
+  h3 { font-family: var(--font-display); font-size: 0.95rem; margin: 0 0 10px; }
+  .sub { margin: 6px 0 0; color: var(--muted); }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    min-width: 0;
+    display: grid;
+    gap: 14px;
+  }
+  .dos { display: grid; gap: 22px; }
+  @media (min-width: 600px) {
+    .dos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .dos > * { min-width: 0; }
+
+  .etiqueta { font-size: 0.8125rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+  .cuenta { color: var(--muted); font-size: 0.9375rem; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; }
+  .pct { color: var(--muted); min-width: 3ch; }
+  .badge {
+    display: inline-block; font-size: 0.75rem; line-height: 1.5;
+    padding: 0 8px; border-radius: 999px;
+    background: var(--tint); color: var(--accent);
+    white-space: nowrap; font-weight: 500;
+  }
+
+  /* ---------- RESUMEN ---------- */
+  .resumen, .resumen-medio { display: grid; gap: 16px; }
+  @media (min-width: 600px) {
+    .resumen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .resumen-medio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  .cifra { display: grid; gap: 4px; min-width: 0; }
+  .cifra strong {
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 5vw, 1.9rem);
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .cifra.ingresos strong { color: var(--ok); }
+  .cifra.gastos strong { color: var(--danger); }
+  .positivo { color: var(--ok); }
+  .negativo { color: var(--danger); }
+
+  /* ---------- DESGLOSE ---------- */
+  .barra { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--line); margin-bottom: 12px; }
+  .barra span { display: block; min-width: 2px; transition: flex-grow 0.3s; }
+  .leyenda { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .leyenda li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 0.9375rem; }
+  .leyenda li.vacio-leyenda { display: block; color: var(--muted); }
+
+  /* ---------- FORMULARIOS ---------- */
+  .segmentos {
+    display: inline-flex; gap: 4px; padding: 4px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--bg);
+    justify-self: start;
+  }
+  .segmento {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 6px 16px; border-radius: 999px; font-weight: 500;
+  }
+  .segmento[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+
+  .campos { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 600px) {
+    .campos { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.3fr) auto; align-items: end; }
+  }
+  .agregar-cat, .agregar-cuenta { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 600px) {
+    .agregar-cat { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
+    .agregar-cuenta { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; }
+  }
+  .campo { display: grid; gap: 4px; min-width: 0; }
+  .campo label { font-size: 0.8125rem; color: var(--muted); }
+  input, select, button { font: inherit; }
+  input, select {
+    height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--ink);
+    width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  input::placeholder { color: var(--muted); opacity: 0.8; }
+  button { cursor: pointer; }
+  .principal {
+    height: 44px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .estado { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 0.9375rem; }
+  .estado.error { color: var(--danger); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  /* ---------- CUENTAS Y CATEGORÍAS ---------- */
+  .lista-cat { list-style: none; margin: 0; padding: 0; }
+  .cat-item, .cuenta-item {
+    display: grid;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .cat-item { grid-template-columns: 10px minmax(0, 1fr) auto; }
+  .cuenta-item { grid-template-columns: minmax(0, 1fr) auto auto; padding: 12px 0; }
+  .cat-item:last-child, .cuenta-item:last-child { border-bottom: 0; }
+  .fija { font-size: 0.8125rem; color: var(--muted); padding: 6px 8px; }
+  .texto-boton { background: none; border: 0; color: var(--muted); padding: 6px 8px; border-radius: 6px; font-size: 0.875rem; }
+  .texto-boton:hover { color: var(--ink); text-decoration: underline; }
+  .texto-boton.peligro { color: var(--danger); }
+
+  /* ---------- LISTA DE MOVIMIENTOS ---------- */
+  .encabezado-lista { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .nota { background: var(--tint); border-radius: 8px; padding: 10px 12px; margin: 0; font-size: 0.9375rem; }
+  .confirmar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 0.875rem; }
+
+  .gastos { list-style: none; margin: 0; padding: 0; }
+  .gasto {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr) auto auto;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .gasto:last-child { border-bottom: 0; }
+  .desc { overflow-wrap: anywhere; font-weight: 500; }
+  .meta { font-size: 0.8125rem; color: var(--muted); }
+  .meta + .meta { margin-top: 4px; }
+  .valor { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .vacio { color: var(--muted); padding: 20px 0 8px; margin: 0; }
+
+  @media (prefers-reduced-motion: reduce) { .barra span { transition: none; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Calculadora de gastos</h1>
+    <p class="sub">Anota tus gastos e ingresos por cuenta, y mira cuánto tienes en efectivo y en digital.</p>
+  </header>
+
+  <!-- RESUMEN: se recalcula cada vez que agregas, quitas o cambias algo -->
+  <section class="card" aria-live="polite">
+    <div class="resumen">
+      <div class="cifra ingresos">
+        <div class="etiqueta">Ingresos</div>
+        <strong id="total-ingresos">$ 0</strong>
+      </div>
+      <div class="cifra gastos">
+        <div class="etiqueta">Gastos</div>
+        <strong id="total-gastos">$ 0</strong>
+      </div>
+      <div class="cifra">
+        <div class="etiqueta">Balance</div>
+        <strong id="balance">$ 0</strong>
+      </div>
+    </div>
+    <div class="cuenta" id="conteo"></div>
+  </section>
+
+  <!-- MIS CUENTAS: cada una es en efectivo o digital, y tiene su propio saldo -->
+  <section class="card">
+    <h2>Mis cuentas</h2>
+    <p class="sub">El saldo de cada cuenta es su saldo inicial, más lo que entra, menos lo que sale.</p>
+    <div class="resumen-medio">
+      <div class="cifra">
+        <div class="etiqueta">Dinero en efectivo</div>
+        <strong id="total-efectivo">$ 0</strong>
+      </div>
+      <div class="cifra">
+        <div class="etiqueta">Dinero digital</div>
+        <strong id="total-digital">$ 0</strong>
+      </div>
+    </div>
+    <ul class="lista-cat" id="lista-cuentas"></ul>
+    <form id="form-cuenta" class="agregar-cuenta" novalidate>
+      <div class="campo">
+        <label for="nombre-cuenta">Nombre de la cuenta</label>
+        <input id="nombre-cuenta" type="text" maxlength="30" placeholder="Ej: Cuenta de ahorros" autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="medio-cuenta">Tipo de dinero</label>
+        <select id="medio-cuenta">
+          <option value="efectivo">Efectivo</option>
+          <option value="digital">Digital</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="saldo-cuenta">Saldo inicial (opcional)</label>
+        <input id="saldo-cuenta" type="text" inputmode="numeric" placeholder="Ej: 150000" autocomplete="off">
+      </div>
+      <button class="principal" type="submit">Crear cuenta</button>
+    </form>
+    <p class="estado" id="estado-cuenta" role="status"></p>
+  </section>
+
+  <!-- DESGLOSE POR CATEGORÍA -->
+  <section class="card">
+    <h2>Desglose por categoría</h2>
+    <div class="dos">
+      <div>
+        <h3>Gastos</h3>
+        <div class="barra" id="barra-gastos" role="img" aria-label="Reparto de gastos por categoría"></div>
+        <ul class="leyenda" id="leyenda-gastos"></ul>
+      </div>
+      <div>
+        <h3>Ingresos</h3>
+        <div class="barra" id="barra-ingresos" role="img" aria-label="Reparto de ingresos por categoría"></div>
+        <ul class="leyenda" id="leyenda-ingresos"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- FORMULARIO PARA ANOTAR UN MOVIMIENTO -->
+  <section class="card">
+    <h2>Anotar un movimiento</h2>
+    <div class="segmentos" id="segmentos" role="group" aria-label="Tipo de movimiento">
+      <button class="segmento" type="button" data-tipo="gasto" aria-pressed="true">Gasto</button>
+      <button class="segmento" type="button" data-tipo="ingreso" aria-pressed="false">Ingreso</button>
+    </div>
+    <form id="formulario" novalidate>
+      <div class="campos">
+        <div class="campo">
+          <label for="descripcion">Descripción</label>
+          <input id="descripcion" type="text" maxlength="80" placeholder="Ej: Almuerzo corrientazo" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="valor">Valor en pesos</label>
+          <input id="valor" type="text" inputmode="numeric" placeholder="Ej: 16000" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="categoria">Categoría</label>
+          <select id="categoria"></select>
+        </div>
+        <div class="campo">
+          <label for="cuenta-movimiento">Cuenta</label>
+          <select id="cuenta-movimiento"></select>
+        </div>
+        <button class="principal" type="submit">Agregar</button>
+      </div>
+      <p class="estado error" id="error" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- MIS CATEGORÍAS -->
+  <section class="card">
+    <h2>Mis categorías</h2>
+    <p class="sub">Crea las categorías que necesites para gastos e ingresos. Las de «Otros» siempre quedan.</p>
+    <form id="form-categoria" class="agregar-cat" novalidate>
+      <div class="campo">
+        <label for="nueva-categoria">Nombre de la categoría</label>
+        <input id="nueva-categoria" type="text" maxlength="30" placeholder="Ej: Gimnasio" autocomplete="off">
+      </div>
+      <div class="campo">
+        <label for="tipo-categoria">Es de</label>
+        <select id="tipo-categoria">
+          <option value="gasto">Gastos</option>
+          <option value="ingreso">Ingresos</option>
+        </select>
+      </div>
+      <button class="principal" type="submit">Crear categoría</button>
+    </form>
+    <p class="estado" id="estado-categoria" role="status"></p>
+    <div class="dos" id="listas-categorias">
+      <div>
+        <h3>Categorías de gastos</h3>
+        <ul class="lista-cat" id="lista-cat-gasto"></ul>
+      </div>
+      <div>
+        <h3>Categorías de ingresos</h3>
+        <ul class="lista-cat" id="lista-cat-ingreso"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- LISTA DE MOVIMIENTOS -->
+  <section class="card">
+    <div class="encabezado-lista">
+      <h2>Movimientos</h2>
+      <div id="zona-borrar"></div>
+    </div>
+    <p class="nota" id="nota-ejemplos" hidden>Estos son movimientos de ejemplo para que veas cómo funciona. Quítalos uno por uno o usa «Borrar todo».</p>
+    <ul class="gastos" id="lista"></ul>
+  </section>
+</div>
+
+<script>
+  // =====================================================
+  // 1. AJUSTES: lo que puedes cambiar fácilmente
+  // =====================================================
+  const MONEDA = 'COP';          // Cambia por 'USD', 'EUR', 'MXN'... para otra moneda
+  const IDIOMA = 'es-CO';        // Controla cómo se escriben los números y las fechas
+
+  // Colores que se asignan a las categorías nuevas, en orden
+  const PALETA = ['#0A7564', '#3B6FD0', '#7A4FC4', '#B86E00', '#C2410C',
+                  '#C2185B', '#2E7D32', '#00838F', '#5D4037', '#6B7A76'];
+
+  // Categorías con las que empieza la página.
+  // "fija: true" significa que no se puede quitar (son el cajón de respaldo).
+  const CATEGORIAS_INICIALES = [
+    { id: 'mercado',       nombre: 'Mercado',           tipo: 'gasto',   color: '#0A7564' },
+    { id: 'comida',        nombre: 'Comida fuera',      tipo: 'gasto',   color: '#3B6FD0' },
+    { id: 'transporte',    nombre: 'Transporte',        tipo: 'gasto',   color: '#7A4FC4' },
+    { id: 'hogar',         nombre: 'Hogar y servicios', tipo: 'gasto',   color: '#B86E00' },
+    { id: 'ocio',          nombre: 'Ocio',              tipo: 'gasto',   color: '#C2410C' },
+    { id: 'otros',         nombre: 'Otros',             tipo: 'gasto',   color: '#6B7A76', fija: true },
+    { id: 'salario',       nombre: 'Salario',           tipo: 'ingreso', color: '#2E7D32' },
+    { id: 'extra',         nombre: 'Ingresos extra',    tipo: 'ingreso', color: '#00838F' },
+    { id: 'otros-ingreso', nombre: 'Otros ingresos',    tipo: 'ingreso', color: '#6B7A76', fija: true }
+  ];
+
+  // Cuentas con las que empieza la página. "medio" dice si el dinero es en efectivo o digital.
+  const CUENTAS_INICIALES = [
+    { id: 'efectivo',  nombre: 'Efectivo',         medio: 'efectivo', saldoInicial: 0 },
+    { id: 'banco',     nombre: 'Cuenta bancaria',  medio: 'digital',  saldoInicial: 0 },
+    { id: 'billetera', nombre: 'Billetera digital', medio: 'digital', saldoInicial: 0 }
+  ];
+
+  // Convierte un número en dinero bonito: 185000 -> "$ 185.000"
+  const formatoDinero = new Intl.NumberFormat(IDIOMA, {
+    style: 'currency', currency: MONEDA, maximumFractionDigits: 0
+  });
+
+  const NOMBRE_TIPO = { gasto: 'Gasto', ingreso: 'Ingreso' };
+  const NOMBRE_MEDIO = { efectivo: 'Efectivo', digital: 'Digital' };
+
+  // =====================================================
+  // 2. DATOS: categorías, cuentas y movimientos viven en estas variables
+  // =====================================================
+  const CLAVE_MOVIMIENTOS = 'calculadora-gastos-v1';     // así se guardan los movimientos en el navegador
+  const CLAVE_CATEGORIAS = 'calculadora-categorias-v1';  // las categorías
+  const CLAVE_CUENTAS = 'calculadora-cuentas-v1';        // y las cuentas
+
+  let categorias = [];
+  let cuentas = [];
+  let movimientos = [];
+  let tipoActual = 'gasto';       // el botón "Gasto" o "Ingreso" que está marcado
+  let pidiendoConfirmacion = false;
+
+  function nuevoId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  // Leer y escribir en el almacenamiento del navegador.
+  // Van dentro de try/catch porque a veces el navegador no lo permite.
+  function leer(clave) {
+    try {
+      const texto = localStorage.getItem(clave);
+      if (texto) return JSON.parse(texto);
+    } catch (e) {}
+    return null;
+  }
+  function escribir(clave, valor) {
+    try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) {}
+  }
+  function guardarTodo() {
+    escribir(CLAVE_MOVIMIENTOS, movimientos);
+    escribir(CLAVE_CATEGORIAS, categorias);
+    escribir(CLAVE_CUENTAS, cuentas);
+  }
+
+  // Carga las categorías guardadas, o las iniciales si es la primera vez.
+  // Siempre se asegura de que las categorías fijas existan.
+  function cargarCategorias() {
+    const guardadas = leer(CLAVE_CATEGORIAS);
+    const lista = Array.isArray(guardadas) && guardadas.length
+      ? guardadas
+      : CATEGORIAS_INICIALES.map((c) => ({ ...c }));
+    CATEGORIAS_INICIALES.filter((c) => c.fija).forEach((fija) => {
+      if (!lista.some((c) => c.id === fija.id)) lista.push({ ...fija });
+    });
+    return lista;
+  }
+
+  // Carga las cuentas guardadas, o las iniciales. Siempre queda al menos una.
+  function cargarCuentas() {
+    const guardadas = leer(CLAVE_CUENTAS);
+    return Array.isArray(guardadas) && guardadas.length
+      ? guardadas
+      : CUENTAS_INICIALES.map((c) => ({ ...c }));
+  }
+
+  // Movimientos de ejemplo para la primera vez que abres la página
+  function movimientosDeEjemplo() {
+    const ejemplos = [
+      ['Mercado de la semana',          185000, 'mercado',    'gasto',   'banco',     0],
+      ['Salario de diciembre',         2500000, 'salario',    'ingreso', 'banco',     1],
+      ['Almuerzo corrientazo',           16000, 'comida',     'gasto',   'efectivo',  1],
+      ['Recarga de la tarjeta de bus',   50000, 'transporte', 'gasto',   'billetera', 2],
+      ['Factura de internet',            89900, 'hogar',      'gasto',   'banco',     3],
+      ['Venta de una bici usada',       350000, 'extra',      'ingreso', 'efectivo',  4],
+      ['Cine con amigos',                42000, 'ocio',       'gasto',   'billetera', 5]
+    ];
+    return ejemplos.map(([desc, monto, cat, tipo, cuenta, diasAtras]) => ({
+      id: nuevoId(),
+      tipo: tipo,
+      desc: desc,
+      monto: monto,
+      cat: cat,
+      cuenta: cuenta,
+      fecha: new Date(Date.now() - diasAtras * 86400000).toISOString(),
+      ejemplo: true
+    }));
+  }
+
+  // =====================================================
+  // 3. AYUDAS: pequeñas funciones que usan los demás bloques
+  // =====================================================
+  const $ = (id) => document.getElementById(id);
+
+  // Evita que un texto escrito por el usuario se confunda con código
+  function escapar(texto) {
+    const div = document.createElement('div');
+    div.textContent = texto;
+    return div.innerHTML;
+  }
+
+  function categoriaPorId(id) {
+    return categorias.find((c) => c.id === id) || null;
+  }
+  function nombreCategoria(id) {
+    const c = categoriaPorId(id);
+    return c ? c.nombre : 'Sin categoría';
+  }
+  function colorCategoria(id) {
+    const c = categoriaPorId(id);
+    return c ? c.color : '#6B7A76';
+  }
+  function categoriasDe(tipo) {
+    return categorias.filter((c) => c.tipo === tipo);
+  }
+  // Si se quita una categoría, sus movimientos pasan a esta
+  function cajonDeRespaldo(tipo) {
+    return tipo === 'ingreso' ? 'otros-ingreso' : 'otros';
+  }
+  // Un color que todavía no use ninguna categoría
+  function colorLibre() {
+    const usados = categorias.map((c) => c.color);
+    return PALETA.find((c) => !usados.includes(c)) || PALETA[categorias.length % PALETA.length];
+  }
+
+  function cuentaPorId(id) {
+    return cuentas.find((c) => c.id === id) || null;
+  }
+  // Texto corto para mostrar una cuenta: "Cuenta bancaria · Digital"
+  function etiquetaCuenta(id) {
+    const c = cuentaPorId(id);
+    return c ? `${c.nombre} · ${NOMBRE_MEDIO[c.medio]}` : 'Sin cuenta';
+  }
+  // El saldo de una cuenta: lo inicial, más lo que entra, menos lo que sale
+  function saldoDeCuenta(cuenta) {
+    return movimientos
+      .filter((m) => m.cuenta === cuenta.id)
+      .reduce((saldo, m) => saldo + (m.tipo === 'ingreso' ? m.monto : -m.monto), cuenta.saldoInicial);
+  }
+  // Suma los saldos de todas las cuentas de un tipo de dinero: 'efectivo' o 'digital'
+  function sumarMedio(medio) {
+    return cuentas
+      .filter((c) => c.medio === medio)
+      .reduce((suma, c) => suma + saldoDeCuenta(c), 0);
+  }
+
+  // Suma los montos de un tipo de movimiento: 'gasto' o 'ingreso'
+  function sumar(tipo) {
+    return movimientos
+      .filter((m) => m.tipo === tipo)
+      .reduce((suma, m) => suma + m.monto, 0);
+  }
+  function fechaCorta(iso) {
+    return new Date(iso).toLocaleDateString(IDIOMA, { day: 'numeric', month: 'short' });
+  }
+  function mostrarEstado(elemento, texto, esError) {
+    elemento.textContent = texto;
+    elemento.classList.toggle('error', esError);
+  }
+
+  // =====================================================
+  // 4. DIBUJAR: toma los datos y arma lo que ves en pantalla
+  // =====================================================
+  function dibujar() {
+    const totalGastos = sumar('gasto');
+    const totalIngresos = sumar('ingreso');
+    const balance = totalIngresos - totalGastos;
+
+    // Resumen: ingresos, gastos y lo que queda
+    $('total-ingresos').textContent = formatoDinero.format(totalIngresos);
+    $('total-gastos').textContent = formatoDinero.format(totalGastos);
+    $('balance').textContent = formatoDinero.format(balance);
+    $('balance').className = balance >= 0 ? 'positivo' : 'negativo';
+    $('conteo').textContent =
+      movimientos.length === 0 ? 'Todavía no hay movimientos' :
+      movimientos.length === 1 ? '1 movimiento anotado' : movimientos.length + ' movimientos anotados';
+
+    dibujarCuentas();
+
+    // Desglose por categoría para gastos y para ingresos
+    dibujarDesglose('gasto', totalGastos, 'barra-gastos', 'leyenda-gastos');
+    dibujarDesglose('ingreso', totalIngresos, 'barra-ingresos', 'leyenda-ingresos');
+
+    dibujarListaMovimientos();
+    dibujarCategorias();
+    rellenarSelectCategorias();
+    rellenarSelectCuentas();
+
+    $('nota-ejemplos').hidden = !movimientos.some((m) => m.ejemplo);
+    dibujarBotonBorrar();
+  }
+
+  function dibujarCuentas() {
+    $('total-efectivo').textContent = formatoDinero.format(sumarMedio('efectivo'));
+    $('total-digital').textContent = formatoDinero.format(sumarMedio('digital'));
+
+    $('lista-cuentas').innerHTML = cuentas.map((c) => {
+      const saldo = saldoDeCuenta(c);
+      const usos = movimientos.filter((m) => m.cuenta === c.id).length;
+      const inicial = c.saldoInicial > 0 ? ` · saldo inicial ${formatoDinero.format(c.saldoInicial)}` : '';
+      return `
+        <li class="cuenta-item">
+          <div>
+            <div class="desc">${escapar(c.nombre)} <span class="badge">${NOMBRE_MEDIO[c.medio]}</span></div>
+            <div class="meta">${usos} ${usos === 1 ? 'movimiento' : 'movimientos'}${inicial}</div>
+          </div>
+          <span class="valor ${saldo < 0 ? 'negativo' : ''}">${formatoDinero.format(saldo)}</span>
+          <button class="texto-boton" type="button" data-cuenta-quitar="${escapar(c.id)}" aria-label="Quitar la cuenta ${escapar(c.nombre)}">Quitar</button>
+        </li>`;
+    }).join('');
+  }
+
+  function dibujarDesglose(tipo, total, idBarra, idLeyenda) {
+    // Cuánto se fue (o entró) en cada categoría, de mayor a menor
+    const filas = categoriasDe(tipo)
+      .map((c) => ({
+        ...c,
+        suma: movimientos
+          .filter((m) => m.tipo === tipo && m.cat === c.id)
+          .reduce((s, m) => s + m.monto, 0)
+      }))
+      .filter((c) => c.suma > 0)
+      .sort((a, b) => b.suma - a.suma);
+
+    $(idBarra).innerHTML = filas
+      .map((c) => `<span style="flex-grow:${c.suma}; background:${c.color}" title="${escapar(c.nombre)}"></span>`)
+      .join('');
+
+    $(idLeyenda).innerHTML = filas.length === 0
+      ? `<li class="vacio-leyenda">Todavía no hay ${tipo === 'gasto' ? 'gastos' : 'ingresos'}</li>`
+      : filas.map((c) => `
+          <li>
+            <span class="punto" style="background:${c.color}"></span>
+            <span>${escapar(c.nombre)}</span>
+            <span class="num">${formatoDinero.format(c.suma)}</span>
+            <span class="num pct">${Math.round((c.suma / total) * 100)}%</span>
+          </li>`)
+        .join('');
+  }
+
+  function dibujarListaMovimientos() {
+    const ordenados = [...movimientos].sort((a, b) => b.fecha.localeCompare(a.fecha));
+    if (ordenados.length === 0) {
+      $('lista').innerHTML = '<li class="vacio">Aún no hay movimientos. Anota el primero en el formulario de arriba.</li>';
+      return;
+    }
+    $('lista').innerHTML = ordenados.map((m) => {
+      const esIngreso = m.tipo === 'ingreso';
+      return `
+        <li class="gasto">
+          <span class="punto" style="background:${colorCategoria(m.cat)}"></span>
+          <div>
+            <div class="desc">${escapar(m.desc)}</div>
+            <div class="meta">${NOMBRE_TIPO[m.tipo]} · ${escapar(nombreCategoria(m.cat))} · ${fechaCorta(m.fecha)}</div>
+            <div class="meta"><span class="badge">${escapar(etiquetaCuenta(m.cuenta))}</span></div>
+          </div>
+          <span class="valor ${esIngreso ? 'positivo' : ''}">${esIngreso ? '+ ' : '− '}${formatoDinero.format(m.monto)}</span>
+          <button class="texto-boton" type="button" data-quitar="${escapar(m.id)}" aria-label="Quitar ${escapar(m.desc)}">Quitar</button>
+        </li>`;
+    }).join('');
+  }
+
+  function dibujarCategorias() {
+    [['gasto', 'lista-cat-gasto'], ['ingreso', 'lista-cat-ingreso']].forEach(([tipo, idLista]) => {
+      $(idLista).innerHTML = categoriasDe(tipo).map((c) => {
+        const usos = movimientos.filter((m) => m.cat === c.id).length;
+        const accion = c.fija
+          ? '<span class="fija">Fija</span>'
+          : `<button class="texto-boton" type="button" data-cat-quitar="${escapar(c.id)}" aria-label="Quitar la categoría ${escapar(c.nombre)}">Quitar</button>`;
+        return `
+          <li class="cat-item">
+            <span class="punto" style="background:${c.color}"></span>
+            <div>
+              <div class="desc">${escapar(c.nombre)}</div>
+              <div class="meta">${usos} ${usos === 1 ? 'movimiento' : 'movimientos'}</div>
+            </div>
+            ${accion}
+          </li>`;
+      }).join('');
+    });
+  }
+
+  // Llena el menú de categorías con las del tipo marcado (Gasto o Ingreso)
+  function rellenarSelectCategorias() {
+    const select = $('categoria');
+    const anterior = select.value;
+    const lista = categoriasDe(tipoActual);
+    select.innerHTML = lista
+      .map((c) => `<option value="${escapar(c.id)}">${escapar(c.nombre)}</option>`)
+      .join('');
+    if (lista.some((c) => c.id === anterior)) select.value = anterior;
+  }
+
+  // Llena el menú de cuentas, mostrando si cada una es en efectivo o digital
+  function rellenarSelectCuentas() {
+    const select = $('cuenta-movimiento');
+    const anterior = select.value;
+    select.innerHTML = cuentas
+      .map((c) => `<option value="${escapar(c.id)}">${escapar(c.nombre)} · ${NOMBRE_MEDIO[c.medio]}</option>`)
+      .join('');
+    if (cuentas.some((c) => c.id === anterior)) select.value = anterior;
+  }
+
+  function dibujarBotonBorrar() {
+    const zona = $('zona-borrar');
+    if (movimientos.length === 0) { zona.innerHTML = ''; pidiendoConfirmacion = false; return; }
+    if (!pidiendoConfirmacion) {
+      zona.innerHTML = '<button class="texto-boton" type="button" id="borrar-todo">Borrar todo</button>';
+    } else {
+      zona.innerHTML = `
+        <span class="confirmar">¿Borrar los ${movimientos.length} movimientos?
+          <button class="texto-boton peligro" type="button" id="borrar-si">Sí, borrar</button>
+          <button class="texto-boton" type="button" id="borrar-no">Cancelar</button>
+        </span>`;
+    }
+  }
+
+  // =====================================================
+  // 5. ACCIONES: lo que pasa cuando haces clic
+  // =====================================================
+
+  // Cambiar entre Gasto e Ingreso: el menú de categorías cambia con él
+  $('segmentos').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-tipo]');
+    if (!boton) return;
+    tipoActual = boton.dataset.tipo;
+    document.querySelectorAll('[data-tipo]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.tipo === tipoActual));
+    });
+    rellenarSelectCategorias();
+  });
+
+  // Agregar un movimiento
+  $('formulario').addEventListener('submit', (evento) => {
+    evento.preventDefault();               // evita que la página se recargue
+
+    // Dejamos solo los dígitos: "16.000" -> 16000
+    const monto = parseInt($('valor').value.replace(/\D/g, ''), 10);
+    const categoriaId = $('categoria').value;
+    const categoria = categoriaPorId(categoriaId);
+    const cuentaId = $('cuenta-movimiento').value;
+    const descripcion = $('descripcion').value.trim() || (categoria ? categoria.nombre : 'Movimiento');
+
+    if (!monto || monto <= 0) {
+      $('error').textContent = 'Escribe un valor mayor que cero, solo con números.';
+      $('valor').focus();
+      return;
+    }
+    if (!categoria) {
+      $('error').textContent = 'Crea una categoría para este tipo antes de anotar.';
+      return;
+    }
+    if (!cuentaPorId(cuentaId)) {
+      $('error').textContent = 'Crea una cuenta antes de anotar.';
+      return;
+    }
+    $('error').textContent = '';
+
+    movimientos.push({
+      id: nuevoId(),
+      tipo: tipoActual,
+      desc: descripcion,
+      monto: monto,
+      cat: categoriaId,
+      cuenta: cuentaId,
+      fecha: new Date().toISOString()      // se guarda el momento exacto en que lo anotas
+    });
+    guardarTodo();
+    dibujar();                             // aquí se recalculan los totales y saldos
+
+    $('descripcion').value = '';
+    $('valor').value = '';
+    $('descripcion').focus();
+  });
+
+  // Quitar un movimiento (un solo oyente para todos los botones "Quitar")
+  $('lista').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-quitar]');
+    if (!boton) return;
+    movimientos = movimientos.filter((m) => m.id !== boton.dataset.quitar);
+    guardarTodo();
+    dibujar();
+  });
+
+  // Borrar todos los movimientos, con confirmación dentro de la página
+  $('zona-borrar').addEventListener('click', (evento) => {
+    const id = evento.target.id;
+    if (id === 'borrar-todo') { pidiendoConfirmacion = true; dibujarBotonBorrar(); }
+    if (id === 'borrar-no')   { pidiendoConfirmacion = false; dibujarBotonBorrar(); }
+    if (id === 'borrar-si')   { movimientos = []; pidiendoConfirmacion = false; guardarTodo(); dibujar(); }
+  });
+
+  // Crear una cuenta nueva
+  $('form-cuenta').addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    const nombre = $('nombre-cuenta').value.trim().replace(/\s+/g, ' ');
+    const medio = $('medio-cuenta').value;
+    const saldoInicial = parseInt($('saldo-cuenta').value.replace(/\D/g, ''), 10) || 0;
+    const estado = $('estado-cuenta');
+
+    if (!nombre) {
+      mostrarEstado(estado, 'Escribe un nombre para la cuenta.', true);
+      $('nombre-cuenta').focus();
+      return;
+    }
+    if (cuentas.some((c) => c.nombre.toLowerCase() === nombre.toLowerCase())) {
+      mostrarEstado(estado, 'Ya tienes una cuenta con ese nombre.', true);
+      return;
+    }
+
+    cuentas.push({ id: 'a' + nuevoId(), nombre: nombre, medio: medio, saldoInicial: saldoInicial });
+    guardarTodo();
+    $('nombre-cuenta').value = '';
+    $('saldo-cuenta').value = '';
+    mostrarEstado(estado, `Creaste la cuenta «${nombre}».`, false);
+    dibujar();
+  });
+
+  // Quitar una cuenta. Solo se puede si no tiene movimientos y si no es la última.
+  $('lista-cuentas').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-cuenta-quitar]');
+    if (!boton) return;
+    const cuenta = cuentaPorId(boton.dataset.cuentaQuitar);
+    const estado = $('estado-cuenta');
+    if (!cuenta) return;
+
+    if (cuentas.length === 1) {
+      mostrarEstado(estado, 'Debe quedar al menos una cuenta.', true);
+      return;
+    }
+    const usos = movimientos.filter((m) => m.cuenta === cuenta.id).length;
+    if (usos > 0) {
+      mostrarEstado(estado, `No puedes quitar «${cuenta.nombre}» porque tiene ${usos} ${usos === 1 ? 'movimiento' : 'movimientos'}. Quita primero esos movimientos.`, true);
+      return;
+    }
+
+    cuentas = cuentas.filter((c) => c.id !== cuenta.id);
+    guardarTodo();
+    mostrarEstado(estado, `Quitaste «${cuenta.nombre}».`, false);
+    dibujar();
+  });
+
+  // Crear una categoría nueva
+  $('form-categoria').addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    const nombre = $('nueva-categoria').value.trim().replace(/\s+/g, ' ');
+    const tipo = $('tipo-categoria').value;
+    const estado = $('estado-categoria');
+    const etiquetaTipo = tipo === 'gasto' ? 'gastos' : 'ingresos';
+
+    if (!nombre) {
+      mostrarEstado(estado, 'Escribe un nombre para la categoría.', true);
+      $('nueva-categoria').focus();
+      return;
+    }
+    if (categoriasDe(tipo).some((c) => c.nombre.toLowerCase() === nombre.toLowerCase())) {
+      mostrarEstado(estado, `Ya tienes una categoría de ${etiquetaTipo} con ese nombre.`, true);
+      return;
+    }
+
+    categorias.push({ id: 'c' + nuevoId(), nombre: nombre, tipo: tipo, color: colorLibre() });
+    guardarTodo();
+    $('nueva-categoria').value = '';
+    mostrarEstado(estado, `Creaste la categoría «${nombre}».`, false);
+    dibujar();
+  });
+
+  // Quitar una categoría: sus movimientos pasan al cajón "Otros"
+  $('listas-categorias').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-cat-quitar]');
+    if (!boton) return;
+    const cat = categoriaPorId(boton.dataset.catQuitar);
+    if (!cat || cat.fija) return;
+
+    const respaldo = cajonDeRespaldo(cat.tipo);
+    const afectados = movimientos.filter((m) => m.cat === cat.id).length;
+    movimientos.forEach((m) => { if (m.cat === cat.id) m.cat = respaldo; });
+    categorias = categorias.filter((c) => c.id !== cat.id);
+
+    guardarTodo();
+    mostrarEstado(
+      $('estado-categoria'),
+      afectados > 0
+        ? `Quitaste «${cat.nombre}». Sus ${afectados} movimientos pasaron a «${nombreCategoria(respaldo)}».`
+        : `Quitaste «${cat.nombre}».`,
+      false
+    );
+    dibujar();
+  });
+
+  // =====================================================
+  // 6. ARRANQUE: lo primero que se ejecuta al abrir la página
+  // =====================================================
+  categorias = cargarCategorias();
+  cuentas = cargarCuentas();
+  const guardados = leer(CLAVE_MOVIMIENTOS);
+  movimientos = Array.isArray(guardados)
+    ? guardados.map((m) => {
+        // Los datos viejos no tenían tipo ni cuenta: eran gastos en efectivo
+        const movimiento = { tipo: 'gasto', ...m };
+        if (!cuentaPorId(movimiento.cuenta)) movimiento.cuenta = cuentas[0].id;
+        return movimiento;
+      })
+    : movimientosDeEjemplo();
+  dibujar();
+</script>
