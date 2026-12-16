@@ -758,7 +758,7 @@
 
   // Convierte un número en dinero bonito: 185000 -> "$ 185.000"
   const formatoDinero = new Intl.NumberFormat(IDIOMA, {
-    style: 'currency', currency: MONEDA, maximumFractionDigits: 0
+    style: 'currency', currency: MONEDA, minimumFractionDigits: 0, maximumFractionDigits: 2
   });
 
   const NOMBRE_TIPO = { gasto: 'Gasto', ingreso: 'Ingreso' };
@@ -955,6 +955,20 @@
   function leerNumero(id) {
     return parseInt($(id).value.replace(/\D/g, ''), 10) || 0;
   }
+  // Pesos con centavos: "1.500.000,50" queda como 1500000.5 (la coma separa los centavos)
+  function parseDineroTexto(texto) {
+    const [entera = '', decimal = ''] = texto.trim().split(',');
+    const enteros = parseInt(entera.replace(/\D/g, '') || '0', 10);
+    const dec = decimal.replace(/\D/g, '').slice(0, 2);
+    return enteros + (dec ? parseInt(dec.padEnd(2, '0'), 10) / 100 : 0);
+  }
+  function leerDinero(id) {
+    return parseDineroTexto($(id).value);
+  }
+  // Redondea a centavos
+  function redondear2(valor) {
+    return Math.round(valor * 100) / 100;
+  }
   function dinero(valor) {
     return formatoDinero.format(valor);
   }
@@ -1026,13 +1040,13 @@
 
   // Préstamos: la cuota guardada, o el total dividido entre las cuotas (para deudas anteriores)
   function valorCuota(deuda) {
-    return deuda.cuota || Math.round(deuda.total / deuda.cuotas);
+    return deuda.cuota || redondear2(deuda.total / deuda.cuotas);
   }
   // Cuota fija con interés mensual (sistema francés): capital, número de cuotas y tasa en %
   function cuotaConInteres(capital, cuotas, tasaMensual) {
     const i = tasaMensual / 100;
-    if (i === 0) return Math.round(capital / cuotas);
-    return Math.round((capital * i) / (1 - Math.pow(1 + i, -cuotas)));
+    if (i === 0) return redondear2(capital / cuotas);
+    return redondear2((capital * i) / (1 - Math.pow(1 + i, -cuotas)));
   }
   function estaPagada(deuda) {
     return deuda.pagadas >= deuda.cuotas;
@@ -1088,8 +1102,13 @@
 
   // Pone puntos de miles mientras escribes en las casillas de dinero (ej: 1.500.000)
   function formatearDinero(input) {
-    const antes = input.value.slice(0, input.selectionStart).replace(/\D/g, '').length;
-    const texto = input.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const crudo = input.value;
+    const antes = crudo.slice(0, input.selectionStart).replace(/\D/g, '').length; // números antes del cursor
+    const posComa = crudo.indexOf(',');
+    const entera = (posComa === -1 ? crudo : crudo.slice(0, posComa)).replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    const decimal = posComa === -1 ? '' : crudo.slice(posComa + 1).replace(/\D/g, '').slice(0, 2);
+    const enteros = (entera || (posComa === -1 ? '' : '0')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const texto = posComa === -1 ? enteros : `${enteros},${decimal}`;
     input.value = texto;
     // Deja el cursor donde estaba, contando solo los números
     let pos = 0, cuenta = 0;
@@ -1441,14 +1460,14 @@
     const cuotas = leerNumero('cuotas-deuda');
     let texto = '';
     if (modoDeuda === 'total') {
-      const capital = leerNumero('total-deuda');
+      const capital = leerDinero('total-deuda');
       const tasa = $('interes-deuda').value === 'si' ? leerTasa() : 0;
       if (capital > 0 && cuotas > 0) {
         const cuota = cuotaConInteres(capital, cuotas, tasa);
         texto = `Cada cuota vale ${dinero(cuota)}` + (tasa > 0 ? ` y pagarás ${dinero(cuota * cuotas)} en total.` : '.');
       }
     } else {
-      const cuota = leerNumero('cuota-deuda');
+      const cuota = leerDinero('cuota-deuda');
       if (cuota > 0 && cuotas > 0) texto = `Lo que falta por pagar es ${dinero(cuota * cuotas)}.`;
     }
     $('previa-deuda').textContent = texto;
@@ -1487,7 +1506,7 @@
   $('formulario').addEventListener('submit', (evento) => {
     evento.preventDefault();               // evita que la página se recargue
 
-    const monto = leerNumero('valor');
+    const monto = leerDinero('valor');
     const categoriaId = $('categoria').value;
     const categoria = categoriaPorId(categoriaId);
     const cuentaId = $('cuenta-movimiento').value;
@@ -1548,7 +1567,7 @@
     evento.preventDefault();
     const nombre = $('nombre-cuenta').value.trim().replace(/\s+/g, ' ');
     const medio = $('medio-cuenta').value;
-    const saldoInicial = leerNumero('saldo-cuenta');
+    const saldoInicial = leerDinero('saldo-cuenta');
     const estado = $('estado-cuenta');
     if (!revisarCampos(estado, [['nombre-cuenta', 'Nombre de la cuenta'], ['medio-cuenta', 'Tipo de dinero'], ['saldo-cuenta', 'Saldo inicial']])) return;
 
@@ -1638,7 +1657,7 @@
 
     let cuota, capital, total, tasa = 0;
     if (modoDeuda === 'total') {
-      capital = leerNumero('total-deuda');
+      capital = leerDinero('total-deuda');
       if (capital <= 0) {
         mostrarEstado(estado, 'Escribe el valor total, solo con números.', true);
         $('total-deuda').focus();
@@ -1655,7 +1674,7 @@
       cuota = cuotaConInteres(capital, cuotas, tasa);
       total = tasa > 0 ? cuota * cuotas : capital;
     } else {
-      cuota = leerNumero('cuota-deuda');
+      cuota = leerDinero('cuota-deuda');
       if (cuota <= 0) {
         mostrarEstado(estado, 'Escribe el valor de cada cuota, solo con números.', true);
         $('cuota-deuda').focus();
@@ -1716,7 +1735,7 @@
   $('form-ahorro').addEventListener('submit', (evento) => {
     evento.preventDefault();
     const nombre = $('nombre-ahorro').value.trim().replace(/\s+/g, ' ');
-    const meta = leerNumero('meta-ahorro');
+    const meta = leerDinero('meta-ahorro');
     const estado = $('estado-ahorro');
     if (!revisarCampos(estado, [['nombre-ahorro', 'Nombre de la meta'], ['meta-ahorro', 'Meta en pesos']])) return;
 
@@ -1743,7 +1762,7 @@
     if (abonar) {
       const meta = ahorros.find((a) => a.id === abonar.dataset.abonar);
       const campo = document.querySelector(`[data-abono-input="${abonar.dataset.abonar}"]`);
-      const monto = parseInt((campo ? campo.value : '').replace(/\D/g, ''), 10) || 0;
+      const monto = parseDineroTexto(campo ? campo.value : '');
       if (!meta) return;
       if (monto <= 0) {
         mostrarEstado(estado, `Escribe cuánto ahorraste en «${meta.nombre}», solo con números.`, true);
