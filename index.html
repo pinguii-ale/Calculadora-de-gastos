@@ -686,13 +686,6 @@
         </div>
       </div>
 
-      <h3>Combinar con la foto</h3>
-      <p class="sub">Toma los colores del fondo de la foto de la hoja que tienes abierta, no los del centro.</p>
-      <div class="acciones">
-        <button class="secundario" type="button" id="paleta-foto">Crear paleta con mi foto</button>
-      </div>
-      <p class="estado" id="estado-foto" role="status"></p>
-
       <h3>Fuente</h3>
       <div class="campo">
         <label for="select-fuente">Tipo de letra</label>
@@ -2058,93 +2051,6 @@
     aplicarApariencia();
     pintarApariencia();
   });
-  // Saca los colores más usados de una foto y arma una paleta con ellos
-  function rgbDeHex(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
-  function hexDeRgb(r, g, b) {
-    return '#' + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
-  }
-  // Mezcla dos colores: pesoB 0 es solo el primero, 1 es solo el segundo
-  function mezclarHex(hexA, hexB, pesoB) {
-    const a = rgbDeHex(hexA);
-    const b = rgbDeHex(hexB);
-    return hexDeRgb(...a.map((v, i) => v * (1 - pesoB) + b[i] * pesoB));
-  }
-  function paletaDesdeFoto(fotoUrl) {
-    return new Promise((resolver, rechazar) => {
-      const img = new Image();
-      img.onerror = () => rechazar(new Error('imagen'));
-      img.onload = () => {
-        const tam = 40;
-        const lienzo = document.createElement('canvas');
-        lienzo.width = tam;
-        lienzo.height = tam;
-        const dibujo = lienzo.getContext('2d', { willReadFrequently: true });
-        dibujo.drawImage(img, 0, 0, tam, tam);
-        let pixeles;
-        try { pixeles = dibujo.getImageData(0, 0, tam, tam).data; } catch (e) { rechazar(e); return; }
-
-        // Agrupa los pixeles de color parecido y cuenta cuántos hay de cada grupo.
-        // Usa solo el borde de la foto, que es el fondo; el centro suele ser el sujeto y se deja fuera.
-        const agrupar = (soloFondo) => {
-          const grupos = new Map();
-          for (let y = 0; y < tam; y++) {
-            for (let x = 0; x < tam; x++) {
-              const cerca = Math.max(Math.abs(x - 19.5), Math.abs(y - 19.5)) / 19.5; // 0 en el centro, 1 en el borde
-              if (soloFondo && cerca < 0.6) continue;
-              const i = (y * tam + x) * 4;
-              const r = pixeles[i], g = pixeles[i + 1], b = pixeles[i + 2];
-              const luz = (r + g + b) / 3;
-              if (luz < 30 || luz > 225) continue;   // ignora negros y blancos casi puros
-              const clave = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
-              const grupo = grupos.get(clave) || { n: 0, r: 0, g: 0, b: 0 };
-              grupo.n += 1; grupo.r += r; grupo.g += g; grupo.b += b;
-              grupos.set(clave, grupo);
-            }
-          }
-          return grupos;
-        };
-        let grupos = agrupar(true);
-        const pixelesDeFondo = [...grupos.values()].reduce((suma, g) => suma + g.n, 0);
-        if (pixelesDeFondo < tam * tam * 0.1) grupos = agrupar(false); // si casi no hay borde, usa toda la foto
-        const ordenados = [...grupos.values()]
-          .sort((x, y) => y.n - x.n)
-          .map((x) => ({ r: x.r / x.n, g: x.g / x.n, b: x.b / x.n }));
-        if (ordenados.length === 0) { rechazar(new Error('sin colores')); return; }
-
-        // El color de los botones: el más usado entre los primeros que no sea gris
-        const colorido = ordenados.slice(0, 12).find((c) => {
-          const max = Math.max(c.r, c.g, c.b), min = Math.min(c.r, c.g, c.b);
-          return max > 0 && (max - min) / max > 0.25;
-        }) || ordenados[0];
-        const acento = hexDeRgb(colorido.r, colorido.g, colorido.b);
-        resolver({
-          acento: acento,
-          fondo: mezclarHex(acento, '#FFFFFF', 0.9),
-          texto: mezclarHex(acento, '#000000', 0.78)
-        });
-      };
-      img.src = fotoUrl;
-    });
-  }
-  $('paleta-foto').addEventListener('click', () => {
-    const estado = $('estado-foto');
-    const hoja = hojaActiva();
-    if (!hoja.foto) {
-      mostrarEstado(estado, 'Esta hoja todavía no tiene foto. Ponla en Registro y vuelve aquí.', true);
-      return;
-    }
-    paletaDesdeFoto(hoja.foto)
-      .then((p) => {
-        cambiarApariencia({ acento: p.acento, fondo: p.fondo, texto: p.texto });
-        pintarApariencia();
-        mostrarEstado(estado, `Creaste la paleta con la foto de «${hoja.nombre}».`, false);
-      })
-      .catch(() => mostrarEstado(estado, 'No pude leer los colores de esa foto. Prueba con otra.', true));
-  });
-
   // Si cambias entre modo claro y oscuro en tu equipo, la paleta se ajusta sola
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     aplicarApariencia();
