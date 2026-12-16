@@ -50,7 +50,7 @@
     line-height: 1.5;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
-    padding-block: 28px 56px;
+    padding-block: 14px 56px;
   }
   .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 20px; }
   .vista { display: grid; gap: 20px; }
@@ -109,6 +109,16 @@
   }
   .pestanas a:hover { color: var(--ink); }
   .pestanas a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+
+  /* Encabezado centrado y fila de navegación: Inicio y Reportes juntos, Editar aparte */
+  .encabezado { text-align: center; display: grid; gap: 6px; margin-top: -4px; }
+  .navegacion { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .boton-editar {
+    padding: 8px 18px; border: 1px solid var(--accent); border-radius: 999px;
+    color: var(--accent); text-decoration: none; font-weight: 600;
+  }
+  .boton-editar:hover { background: var(--tint); }
+  .boton-editar[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
 
   /* ---------- RESUMEN ---------- */
   .resumen, .resumen-medio { display: grid; gap: 16px; }
@@ -269,15 +279,17 @@
 </style>
 
 <div class="wrap">
-  <header>
+  <header class="encabezado">
     <h1>Calculadora de gastos</h1>
     <p class="sub">Anota gastos e ingresos, controla tus deudas y lleva tus ahorros.</p>
   </header>
 
-  <nav class="pestanas" aria-label="Páginas">
-    <a href="#inicio" data-destino="inicio">Inicio</a>
-    <a href="#reportes" data-destino="reportes">Reportes</a>
-    <a href="#editar" data-destino="editar">Editar</a>
+  <nav class="navegacion" aria-label="Páginas">
+    <div class="pestanas">
+      <a href="#inicio" data-destino="inicio">Inicio</a>
+      <a href="#reportes" data-destino="reportes">Reportes</a>
+    </div>
+    <a class="boton-editar" href="#editar" data-destino="editar">Editar</a>
   </nav>
 
   <!-- ===================== PÁGINA: INICIO (lo que se edita) ===================== -->
