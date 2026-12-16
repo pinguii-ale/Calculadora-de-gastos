@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Lora:wght@400;500;600&family=Playfair+Display:wght@500;700&family=Nunito:wght@400;600;700&family=Poppins:wght@400;500;600&family=Roboto:wght@400;500;600&family=Roboto+Slab:wght@500;700&display=swap">
 <style>
   /* Diseño: una columna angosta con tres páginas.
      Inicio: lo que se edita (cuentas, deudas, ahorro, anotar).
@@ -244,6 +244,27 @@
   .valor { font-family: var(--font-display); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .vacio { color: var(--muted); padding: 20px 0 8px; margin: 0; }
 
+  /* ---------- APARIENCIA ---------- */
+  .paletas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 600px) {
+    .paletas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  .paleta {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; min-width: 0;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg); color: var(--ink);
+    text-align: left; font-weight: 500; font-size: 0.9375rem;
+  }
+  .paleta[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .muestras { display: flex; flex: none; }
+  .muestras i { display: block; width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--line); margin-right: -4px; }
+  .colores { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 600px) {
+    .colores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  input[type="color"] { padding: 4px; cursor: pointer; }
+
   @media (prefers-reduced-motion: reduce) { .barra span, .progreso span { transition: none; } }
 </style>
 
@@ -256,7 +277,7 @@
   <nav class="pestanas" aria-label="Páginas">
     <a href="#inicio" data-destino="inicio">Inicio</a>
     <a href="#reportes" data-destino="reportes">Reportes</a>
-    <a href="#categorias" data-destino="categorias">Categorías</a>
+    <a href="#editar" data-destino="editar">Editar</a>
   </nav>
 
   <!-- ===================== PÁGINA: INICIO (lo que se edita) ===================== -->
@@ -441,7 +462,7 @@
   </div>
 
   <!-- ===================== PÁGINA: CATEGORÍAS (aquí se hacen los cambios) ===================== -->
-  <div class="vista" data-vista="categorias" hidden>
+  <div class="vista" data-vista="editar" hidden>
 
     <!-- CREAR CATEGORÍA -->
     <section class="card">
@@ -481,6 +502,41 @@
           <h3>Categorías de ingresos</h3>
           <ul class="lista-cat" id="lista-cat-ingreso"></ul>
         </div>
+      </div>
+    </section>
+
+    <!-- APARIENCIA: paletas prearmadas, colores y fuentes -->
+    <section class="card">
+      <h2>Apariencia</h2>
+      <p class="sub">Elige una paleta prearmada o cambia algún color. Los cambios se ven al instante en toda la calculadora.</p>
+
+      <h3>Paletas</h3>
+      <div class="paletas" id="paletas"></div>
+
+      <h3>Colores personalizados</h3>
+      <div class="colores">
+        <div class="campo">
+          <label for="color-acento">Color de los botones</label>
+          <input id="color-acento" type="color" value="#3d5a80">
+        </div>
+        <div class="campo">
+          <label for="color-texto">Color de las letras</label>
+          <input id="color-texto" type="color" value="#1e2935">
+        </div>
+        <div class="campo">
+          <label for="color-fondo">Color de fondo</label>
+          <input id="color-fondo" type="color" value="#f6f3ec">
+        </div>
+      </div>
+
+      <h3>Fuente</h3>
+      <div class="campo">
+        <label for="select-fuente">Tipo de letra</label>
+        <select id="select-fuente"></select>
+      </div>
+
+      <div>
+        <button class="texto-boton" type="button" id="restablecer-apariencia">Restablecer la apariencia original</button>
       </div>
     </section>
   </div>
@@ -765,10 +821,11 @@
   // =====================================================
   // 4. PÁGINAS: muestra Inicio, Reportes o Categorías según el enlace
   // =====================================================
-  const PAGINAS = ['inicio', 'reportes', 'categorias'];
+  const PAGINAS = ['inicio', 'reportes', 'editar'];
 
   function mostrarPagina() {
-    const pedida = location.hash.slice(1);
+    // "#categorias" es el nombre anterior de la página Editar; sigue funcionando
+    const pedida = location.hash.slice(1) === 'categorias' ? 'editar' : location.hash.slice(1);
     const destino = PAGINAS.includes(pedida) ? pedida : 'inicio';
     document.querySelectorAll('[data-vista]').forEach((vista) => {
       vista.hidden = vista.dataset.vista !== destino;
@@ -1317,6 +1374,133 @@
   });
 
   // =====================================================
+  // 6b. APARIENCIA: paletas prearmadas, colores y fuentes
+  // =====================================================
+  // Cada paleta tiene colores para el modo claro y para el oscuro
+  const PRESETS = [
+    { id: 'hueso', nombre: 'Blanco hueso y azul',
+      claro:  { bg: '#F6F3EC', surface: '#FFFFFF', ink: '#1E2935', muted: '#5E6A78', line: '#E3DFD4', tint: '#E9EEF4', accent: '#3D5A80', accentInk: '#FFFFFF', ok: '#2F7A4F', danger: '#A8382E' },
+      oscuro: { bg: '#121820', surface: '#1A2330', ink: '#E7ECF2', muted: '#98A4B3', line: '#2A3442', tint: '#1F2B3B', accent: '#8DAED6', accentInk: '#0F1A28', ok: '#7CC79A', danger: '#F08C84' } },
+    { id: 'bosque', nombre: 'Verde bosque',
+      claro:  { bg: '#F1F5EF', surface: '#FFFFFF', ink: '#1C2B22', muted: '#5A6B60', line: '#DCE5DA', tint: '#E3EFE6', accent: '#2F6B4F', accentInk: '#FFFFFF', ok: '#2F7A4F', danger: '#A8382E' },
+      oscuro: { bg: '#101A14', surface: '#162219', ink: '#E4EFE7', muted: '#9AB0A2', line: '#25352A', tint: '#1B2D21', accent: '#7CC4A0', accentInk: '#0C1F16', ok: '#7CC79A', danger: '#F08C84' } },
+    { id: 'morado', nombre: 'Morado suave',
+      claro:  { bg: '#F5F2F8', surface: '#FFFFFF', ink: '#2A2236', muted: '#6B6178', line: '#E4DEEB', tint: '#ECE6F5', accent: '#6A4C93', accentInk: '#FFFFFF', ok: '#2F7A4F', danger: '#A8382E' },
+      oscuro: { bg: '#15121C', surface: '#1E1A28', ink: '#ECE7F3', muted: '#A79DB5', line: '#322B40', tint: '#272036', accent: '#B9A1DE', accentInk: '#1A1229', ok: '#7CC79A', danger: '#F08C84' } },
+    { id: 'cafe', nombre: 'Café cálido',
+      claro:  { bg: '#F7F1EA', surface: '#FFFFFF', ink: '#3A2A20', muted: '#7A6659', line: '#E8DCCD', tint: '#F2E8DA', accent: '#8A5A3B', accentInk: '#FFFFFF', ok: '#3F7D4E', danger: '#A8382E' },
+      oscuro: { bg: '#1A130F', surface: '#241B16', ink: '#F2E8DE', muted: '#B3A08F', line: '#3A2D25', tint: '#2E231C', accent: '#D4A37C', accentInk: '#22160F', ok: '#7CC79A', danger: '#F08C84' } },
+    { id: 'rosa', nombre: 'Rosa suave',
+      claro:  { bg: '#FBF3F4', surface: '#FFFFFF', ink: '#3A2328', muted: '#7D5F65', line: '#F0DDE0', tint: '#F7E6E9', accent: '#B0525F', accentInk: '#FFFFFF', ok: '#2F7A4F', danger: '#A8382E' },
+      oscuro: { bg: '#1C1214', surface: '#261A1D', ink: '#F5E9EB', muted: '#B69CA1', line: '#3D2A2E', tint: '#331F24', accent: '#E89AA5', accentInk: '#2A1116', ok: '#7CC79A', danger: '#F08C84' } },
+    { id: 'pizarra', nombre: 'Gris pizarra',
+      claro:  { bg: '#F2F3F5', surface: '#FFFFFF', ink: '#1F2328', muted: '#5B636E', line: '#DFE2E7', tint: '#E6EAF0', accent: '#37474F', accentInk: '#FFFFFF', ok: '#2F7A4F', danger: '#A8382E' },
+      oscuro: { bg: '#0E1114', surface: '#171B20', ink: '#E6E9ED', muted: '#9AA3AE', line: '#282E36', tint: '#1E242B', accent: '#B0BEC5', accentInk: '#14191E', ok: '#7CC79A', danger: '#F08C84' } }
+  ];
+
+  // Tipos de letra: el primero es el de cuerpo y el segundo el de títulos
+  const FUENTES = [
+    { id: 'clasica',    nombre: 'Clásica (Inter y Space Grotesk)',    cuerpo: "'Inter', system-ui, sans-serif",   titulo: "'Space Grotesk', system-ui, sans-serif" },
+    { id: 'elegante',   nombre: 'Elegante (Lora y Playfair Display)', cuerpo: "'Lora', Georgia, serif",            titulo: "'Playfair Display', Georgia, serif" },
+    { id: 'redondeada', nombre: 'Redondeada (Nunito)',                cuerpo: "'Nunito', system-ui, sans-serif",   titulo: "'Nunito', system-ui, sans-serif" },
+    { id: 'moderna',    nombre: 'Moderna (Poppins)',                  cuerpo: "'Poppins', system-ui, sans-serif",  titulo: "'Poppins', system-ui, sans-serif" },
+    { id: 'sobria',     nombre: 'Sobria (Roboto y Roboto Slab)',      cuerpo: "'Roboto', system-ui, sans-serif",   titulo: "'Roboto Slab', Georgia, serif" }
+  ];
+
+  const APARIENCIA_INICIAL = { preset: 'hueso', fuente: 'clasica', acento: null, texto: null, fondo: null };
+  const CLAVE_APARIENCIA = 'calculadora-apariencia-v1';
+  let apariencia = { ...APARIENCIA_INICIAL };
+
+  function cargarApariencia() {
+    const guardada = leer(CLAVE_APARIENCIA);
+    apariencia = guardada && typeof guardada === 'object'
+      ? { ...APARIENCIA_INICIAL, ...guardada }
+      : { ...APARIENCIA_INICIAL };
+  }
+  function guardarApariencia() {
+    escribir(CLAVE_APARIENCIA, apariencia);
+  }
+
+  // Los colores de la paleta según el modo del sistema (claro u oscuro)
+  function paletaBase() {
+    const oscuro = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const preset = PRESETS.find((p) => p.id === apariencia.preset) || PRESETS[0];
+    return oscuro ? preset.oscuro : preset.claro;
+  }
+  // Texto oscuro o claro, según qué tan claro sea el color del botón
+  function contrasteCon(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    const luz = (((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114) / 255;
+    return luz > 0.6 ? '#1E2935' : '#FFFFFF';
+  }
+  // Aplica colores y fuentes a toda la página
+  function aplicarApariencia() {
+    const c = { ...paletaBase() };
+    if (apariencia.acento) { c.accent = apariencia.acento; c.accentInk = contrasteCon(apariencia.acento); }
+    if (apariencia.texto) c.ink = apariencia.texto;
+    if (apariencia.fondo) c.bg = apariencia.fondo;
+
+    const estilo = document.documentElement.style;
+    estilo.setProperty('--bg', c.bg);
+    estilo.setProperty('--surface', c.surface);
+    estilo.setProperty('--ink', c.ink);
+    estilo.setProperty('--muted', c.muted);
+    estilo.setProperty('--line', c.line);
+    estilo.setProperty('--tint', c.tint);
+    estilo.setProperty('--accent', c.accent);
+    estilo.setProperty('--accent-ink', c.accentInk);
+    estilo.setProperty('--ok', c.ok);
+    estilo.setProperty('--danger', c.danger);
+
+    const fuente = FUENTES.find((f) => f.id === apariencia.fuente) || FUENTES[0];
+    estilo.setProperty('--font-body', fuente.cuerpo);
+    estilo.setProperty('--font-display', fuente.titulo);
+  }
+  // Muestra en la página Editar lo que está elegido
+  function pintarApariencia() {
+    const base = paletaBase();
+    $('paletas').innerHTML = PRESETS.map((p) => `
+      <button class="paleta" type="button" data-paleta="${p.id}" aria-pressed="${p.id === apariencia.preset}">
+        <span class="muestras"><i style="background:${p.claro.bg}"></i><i style="background:${p.claro.surface}"></i><i style="background:${p.claro.accent}"></i><i style="background:${p.claro.ink}"></i></span>
+        ${escapar(p.nombre)}
+      </button>`).join('');
+    $('color-acento').value = apariencia.acento || base.accent;
+    $('color-texto').value = apariencia.texto || base.ink;
+    $('color-fondo').value = apariencia.fondo || base.bg;
+    $('select-fuente').innerHTML = FUENTES
+      .map((f) => `<option value="${f.id}" ${f.id === apariencia.fuente ? 'selected' : ''}>${escapar(f.nombre)}</option>`)
+      .join('');
+  }
+  function cambiarApariencia(cambios) {
+    apariencia = { ...apariencia, ...cambios };
+    guardarApariencia();
+    aplicarApariencia();
+  }
+
+  // Elegir una paleta prearmada borra los colores personalizados
+  $('paletas').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-paleta]');
+    if (!boton) return;
+    cambiarApariencia({ preset: boton.dataset.paleta, acento: null, texto: null, fondo: null });
+    pintarApariencia();
+  });
+  $('color-acento').addEventListener('input', (evento) => cambiarApariencia({ acento: evento.target.value }));
+  $('color-texto').addEventListener('input', (evento) => cambiarApariencia({ texto: evento.target.value }));
+  $('color-fondo').addEventListener('input', (evento) => cambiarApariencia({ fondo: evento.target.value }));
+  $('select-fuente').addEventListener('change', (evento) => cambiarApariencia({ fuente: evento.target.value }));
+  $('restablecer-apariencia').addEventListener('click', () => {
+    apariencia = { ...APARIENCIA_INICIAL };
+    guardarApariencia();
+    aplicarApariencia();
+    pintarApariencia();
+  });
+  // Si cambias entre modo claro y oscuro en tu equipo, la paleta se ajusta sola
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    aplicarApariencia();
+    pintarApariencia();
+  });
+
+  // =====================================================
   // 7. ARRANQUE: lo primero que se ejecuta al abrir la página
   // =====================================================
   categorias = cargarCategorias();
@@ -1344,6 +1528,11 @@
 
   // Menú de íconos para crear categorías
   $('icono-categoria').innerHTML = opcionesIconos(ICONO_POR_DEFECTO);
+
+  // Colores y fuentes guardados
+  cargarApariencia();
+  aplicarApariencia();
+  pintarApariencia();
 
   dibujar();
   mostrarPagina();
