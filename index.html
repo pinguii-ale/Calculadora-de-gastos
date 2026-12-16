@@ -10,32 +10,32 @@
 
   /* ---------- COLORES Y LETRAS (todo el diseño sale de estas variables) ---------- */
   :root {
-    --bg: #EEF3F1;
+    --bg: #F6F3EC;
     --surface: #FFFFFF;
-    --ink: #13201D;
-    --muted: #586763;
-    --line: #D5DFDB;
-    --tint: #E3F1ED;
-    --accent: #0A7564;
+    --ink: #1E2935;
+    --muted: #5E6A78;
+    --line: #E3DFD4;
+    --tint: #E9EEF4;
+    --accent: #3D5A80;
     --accent-ink: #FFFFFF;
-    --ok: #1E7B3A;
-    --danger: #B3261E;
+    --ok: #2F7A4F;
+    --danger: #A8382E;
 
     --font-display: 'Space Grotesk', system-ui, sans-serif;
     --font-body: 'Inter', system-ui, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0F1715; --surface: #17211E; --ink: #E8F0ED; --muted: #9AAAA5;
-      --line: #27352F; --tint: #1B2B27; --accent: #3FC1A8; --accent-ink: #06201B;
-      --ok: #6FD39A; --danger: #F2867F;
+      --bg: #121820; --surface: #1A2330; --ink: #E7ECF2; --muted: #98A4B3;
+      --line: #2A3442; --tint: #1F2B3B; --accent: #8DAED6; --accent-ink: #0F1A28;
+      --ok: #7CC79A; --danger: #F08C84;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #0F1715; --surface: #17211E; --ink: #E8F0ED; --muted: #9AAAA5;
-    --line: #27352F; --tint: #1B2B27; --accent: #3FC1A8; --accent-ink: #06201B;
-    --ok: #6FD39A; --danger: #F2867F;
+    --bg: #121820; --surface: #1A2330; --ink: #E7ECF2; --muted: #98A4B3;
+    --line: #2A3442; --tint: #1F2B3B; --accent: #8DAED6; --accent-ink: #0F1A28;
+    --ok: #7CC79A; --danger: #F08C84;
     color-scheme: dark;
   }
 
@@ -361,21 +361,21 @@
   const IDIOMA = 'es-CO';        // Controla cómo se escriben los números y las fechas
 
   // Colores que se asignan a las categorías nuevas, en orden
-  const PALETA = ['#0A7564', '#3B6FD0', '#7A4FC4', '#B86E00', '#C2410C',
-                  '#C2185B', '#2E7D32', '#00838F', '#5D4037', '#6B7A76'];
+  const PALETA = ['#3D5A80', '#7D9CC0', '#5B6B7C', '#A08B67', '#6E5A8C',
+                  '#4B8F8A', '#2F7A4F', '#8C5E58', '#B0744F', '#9AA3AD'];
 
   // Categorías con las que empieza la página.
   // "fija: true" significa que no se puede quitar (son el cajón de respaldo).
   const CATEGORIAS_INICIALES = [
-    { id: 'mercado',       nombre: 'Mercado',           tipo: 'gasto',   color: '#0A7564' },
-    { id: 'comida',        nombre: 'Comida fuera',      tipo: 'gasto',   color: '#3B6FD0' },
-    { id: 'transporte',    nombre: 'Transporte',        tipo: 'gasto',   color: '#7A4FC4' },
-    { id: 'hogar',         nombre: 'Hogar y servicios', tipo: 'gasto',   color: '#B86E00' },
-    { id: 'ocio',          nombre: 'Ocio',              tipo: 'gasto',   color: '#C2410C' },
-    { id: 'otros',         nombre: 'Otros',             tipo: 'gasto',   color: '#6B7A76', fija: true },
-    { id: 'salario',       nombre: 'Salario',           tipo: 'ingreso', color: '#2E7D32' },
-    { id: 'extra',         nombre: 'Ingresos extra',    tipo: 'ingreso', color: '#00838F' },
-    { id: 'otros-ingreso', nombre: 'Otros ingresos',    tipo: 'ingreso', color: '#6B7A76', fija: true }
+    { id: 'mercado',       nombre: 'Mercado',           tipo: 'gasto',   color: '#3D5A80' },
+    { id: 'comida',        nombre: 'Comida fuera',      tipo: 'gasto',   color: '#7D9CC0' },
+    { id: 'transporte',    nombre: 'Transporte',        tipo: 'gasto',   color: '#5B6B7C' },
+    { id: 'hogar',         nombre: 'Hogar y servicios', tipo: 'gasto',   color: '#A08B67' },
+    { id: 'ocio',          nombre: 'Ocio',              tipo: 'gasto',   color: '#6E5A8C' },
+    { id: 'otros',         nombre: 'Otros',             tipo: 'gasto',   color: '#9AA3AD', fija: true },
+    { id: 'salario',       nombre: 'Salario',           tipo: 'ingreso', color: '#2F7A4F' },
+    { id: 'extra',         nombre: 'Ingresos extra',    tipo: 'ingreso', color: '#4B8F8A' },
+    { id: 'otros-ingreso', nombre: 'Otros ingresos',    tipo: 'ingreso', color: '#9AA3AD', fija: true }
   ];
 
   // Cuentas con las que empieza la página. "medio" dice si el dinero es en efectivo o digital.
