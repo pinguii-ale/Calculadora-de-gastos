@@ -1,4 +1,4 @@
-<title>Calculadora de gastos</title>
+<title>Gastos al día</title>
 <meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos, con varias hojas de registro. Cada hoja tiene su nombre y su foto, y guarda sus propias cuentas, movimientos, préstamos con el valor de cada cuota, metas de ahorro y categorías con íconos. Reportes muestra el resumen, el desglose y el historial. Editar permite cambiar paletas, colores y fuentes. Sirve como presupuesto sencillo y como primer proyecto para aprender a programar.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -54,7 +54,7 @@
   .vista { display: grid; gap: 20px; }
   .vista[hidden] { display: none; }
   h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
-  h1 { font-size: 1.75rem; line-height: 1.15; }
+  h1 { font-size: clamp(2.2rem, 8vw, 3rem); line-height: 1.1; }
   h2 { font-size: 1.05rem; }
   h3 { font-family: var(--font-display); font-size: 0.95rem; margin: 0 0 10px; }
   .sub { margin: 6px 0 0; color: var(--muted); }
@@ -88,7 +88,16 @@
   .nota[hidden] { display: none; }
 
   /* ---------- ENCABEZADO Y NAVEGACIÓN ---------- */
-  .barra-superior { display: flex; justify-content: flex-end; }
+  .barra-superior { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .boton-menu {
+    display: inline-flex; flex-direction: column; justify-content: center; gap: 5px;
+    width: 52px; height: 42px; padding: 0 16px; box-sizing: border-box;
+    border: 1px solid var(--accent); border-radius: 999px; text-decoration: none;
+  }
+  .boton-menu span { display: block; height: 2px; border-radius: 2px; background: var(--accent); }
+  .boton-menu:hover { background: var(--tint); }
+  .boton-menu[aria-current="page"] { background: var(--accent); }
+  .boton-menu[aria-current="page"] span { background: var(--accent-ink); }
   .barra-volver { display: flex; justify-content: flex-start; }
   .boton-volver {
     padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px;
@@ -329,14 +338,15 @@
 </style>
 
 <div class="wrap">
-  <div class="barra-superior">
-    <a class="boton-editar" href="#editar" data-destino="editar">Editar</a>
-  </div>
-
   <header class="encabezado">
-    <h1>Calculadora de gastos</h1>
+    <h1>Gastos al día</h1>
     <p class="sub">Anota gastos e ingresos, controla tus deudas y lleva tus ahorros.</p>
   </header>
+
+  <div class="barra-superior">
+    <a class="boton-menu" href="#menu" data-destino="menu" aria-label="Abrir el menú"><span></span><span></span><span></span></a>
+    <a class="boton-editar" href="#editar" data-destino="editar">Editar</a>
+  </div>
 
   <!-- REGISTRO: foto, nombre y hojas de registro. Cada hoja tiene su propio Inicio, Reportes y Editar. -->
     <section class="card registro">
@@ -586,6 +596,18 @@
   </div>
 
   <!-- ===================== PÁGINA: EDITAR (categorías y apariencia) ===================== -->
+  <div class="vista" data-vista="menu" hidden>
+
+    <div class="barra-volver">
+      <button class="boton-volver" type="button" aria-label="Volver">← Volver</button>
+    </div>
+
+    <section class="card">
+      <h2>Menú</h2>
+      <p class="sub">Aquí vamos a agregar nuevas opciones.</p>
+    </section>
+  </div>
+
   <div class="vista" data-vista="editar" hidden>
 
     <div class="barra-volver">
@@ -1074,7 +1096,7 @@
   // =====================================================
   // 4. PÁGINAS: muestra Inicio, Reportes o Editar según el enlace
   // =====================================================
-  const PAGINAS = ['inicio', 'reportes', 'editar'];
+  const PAGINAS = ['inicio', 'reportes', 'editar', 'menu'];
   let ultimaPagina = 'inicio';     // la página desde la que entraste a Editar
 
   function mostrarPagina() {
@@ -1082,10 +1104,10 @@
     const pedida = location.hash.slice(1) === 'categorias' ? 'editar' : location.hash.slice(1);
     const destino = PAGINAS.includes(pedida) ? pedida : 'inicio';
     // Al entrar a Editar solo se ve Editar: se ocultan el encabezado, el registro y las pestañas
-    if (destino !== 'editar') ultimaPagina = destino;
-    const enEditar = destino === 'editar';
+    if (destino === 'inicio' || destino === 'reportes') ultimaPagina = destino;
+    const enSubpagina = destino === 'editar' || destino === 'menu';
     document.querySelectorAll('.barra-superior, .encabezado, .registro, .navegacion').forEach((el) => {
-      el.hidden = enEditar;
+      el.hidden = enSubpagina;
     });
     document.querySelectorAll('[data-vista]').forEach((vista) => {
       vista.hidden = vista.dataset.vista !== destino;
@@ -1100,7 +1122,7 @@
 
   // El botón Volver regresa a la página desde la que entraste a Editar
   document.addEventListener('click', (evento) => {
-    if (evento.target.closest('#volver')) location.hash = ultimaPagina;
+    if (evento.target.closest('.boton-volver')) location.hash = ultimaPagina;
   });
 
   // =====================================================
