@@ -634,7 +634,7 @@
       </div>
 
       <h3>Combinar con la foto</h3>
-      <p class="sub">Crea una paleta con los colores de la foto de la hoja que tienes abierta.</p>
+      <p class="sub">Toma los colores del fondo de la foto de la hoja que tienes abierta, no los del centro.</p>
       <div class="acciones">
         <button class="secundario" type="button" id="paleta-foto">Crear paleta con mi foto</button>
       </div>
@@ -1850,17 +1850,29 @@
         let pixeles;
         try { pixeles = dibujo.getImageData(0, 0, tam, tam).data; } catch (e) { rechazar(e); return; }
 
-        // Agrupa los pixeles de color parecido y cuenta cuántos hay de cada grupo
-        const grupos = new Map();
-        for (let i = 0; i < pixeles.length; i += 4) {
-          const r = pixeles[i], g = pixeles[i + 1], b = pixeles[i + 2];
-          const luz = (r + g + b) / 3;
-          if (luz < 30 || luz > 225) continue;   // ignora negros y blancos casi puros
-          const clave = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
-          const grupo = grupos.get(clave) || { n: 0, r: 0, g: 0, b: 0 };
-          grupo.n += 1; grupo.r += r; grupo.g += g; grupo.b += b;
-          grupos.set(clave, grupo);
-        }
+        // Agrupa los pixeles de color parecido y cuenta cuántos hay de cada grupo.
+        // Usa solo el borde de la foto, que es el fondo; el centro suele ser el sujeto y se deja fuera.
+        const agrupar = (soloFondo) => {
+          const grupos = new Map();
+          for (let y = 0; y < tam; y++) {
+            for (let x = 0; x < tam; x++) {
+              const cerca = Math.max(Math.abs(x - 19.5), Math.abs(y - 19.5)) / 19.5; // 0 en el centro, 1 en el borde
+              if (soloFondo && cerca < 0.6) continue;
+              const i = (y * tam + x) * 4;
+              const r = pixeles[i], g = pixeles[i + 1], b = pixeles[i + 2];
+              const luz = (r + g + b) / 3;
+              if (luz < 30 || luz > 225) continue;   // ignora negros y blancos casi puros
+              const clave = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5);
+              const grupo = grupos.get(clave) || { n: 0, r: 0, g: 0, b: 0 };
+              grupo.n += 1; grupo.r += r; grupo.g += g; grupo.b += b;
+              grupos.set(clave, grupo);
+            }
+          }
+          return grupos;
+        };
+        let grupos = agrupar(true);
+        const pixelesDeFondo = [...grupos.values()].reduce((suma, g) => suma + g.n, 0);
+        if (pixelesDeFondo < tam * tam * 0.1) grupos = agrupar(false); // si casi no hay borde, usa toda la foto
         const ordenados = [...grupos.values()]
           .sort((x, y) => y.n - x.n)
           .map((x) => ({ r: x.r / x.n, g: x.g / x.n, b: x.b / x.n }));
