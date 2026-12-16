@@ -403,7 +403,7 @@
     <!-- MIS CUENTAS -->
     <section class="card">
       <h2>Mis cuentas</h2>
-      <p class="sub">El saldo de cada cuenta es su saldo inicial, más lo que entra, menos lo que sale.</p>
+      <p class="sub">El saldo de cada cuenta parte de su saldo inicial, más lo que entra, menos lo que sale. Cada mes nuevo, el saldo de cierre se vuelve el saldo inicial.</p>
       <div class="resumen-medio">
         <div class="cifra">
           <div class="etiqueta">Dinero en efectivo</div>
@@ -559,15 +559,15 @@
       <h2 id="titulo-resumen">Resumen</h2>
       <div class="resumen">
         <div class="cifra ingresos">
-          <div class="etiqueta">Ingresos</div>
+          <div class="etiqueta">Ingresos del mes</div>
           <strong id="total-ingresos">$ 0</strong>
         </div>
         <div class="cifra gastos">
-          <div class="etiqueta">Gastos</div>
+          <div class="etiqueta">Gastos del mes</div>
           <strong id="total-gastos">$ 0</strong>
         </div>
         <div class="cifra">
-          <div class="etiqueta">Balance</div>
+          <div class="etiqueta">Balance de tus cuentas</div>
           <strong id="balance">$ 0</strong>
         </div>
       </div>
@@ -1018,11 +1018,41 @@
     const c = cuentaPorId(id);
     return c ? `${c.nombre} · ${NOMBRE_MEDIO[c.medio]}` : 'Sin cuenta';
   }
-  // El saldo de una cuenta: lo inicial, más lo que entra, menos lo que sale
+  // Meses como "2026-12", para saber de qué mes es cada movimiento
+  function mesActual() {
+    const hoy = new Date();
+    return `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}`;
+  }
+  function mesDeFecha(iso) {
+    const fecha = new Date(iso);
+    return `${fecha.getFullYear()}-${String(fecha.getMonth() + 1).padStart(2, '0')}`;
+  }
+  // El saldo de una cuenta: su saldo inicial, más lo que entra, menos lo que sale desde que empezó ese saldo
   function saldoDeCuenta(cuenta) {
     return movimientos
-      .filter((m) => m.cuenta === cuenta.id)
+      .filter((m) => m.cuenta === cuenta.id && (!cuenta.mes || mesDeFecha(m.fecha) >= cuenta.mes))
       .reduce((saldo, m) => saldo + (m.tipo === 'ingreso' ? m.monto : -m.monto), cuenta.saldoInicial);
+  }
+  // Cada mes nuevo: el saldo de cierre de cada cuenta pasa a ser su saldo inicial
+  function pasarAlMes() {
+    const actual = mesActual();
+    let cambio = false;
+    cuentas.forEach((c) => {
+      if (!c.mes) {
+        // Cuentas de antes: empiezan en el primer mes que tengan movimientos
+        const meses = movimientos.filter((m) => m.cuenta === c.id).map((m) => mesDeFecha(m.fecha)).sort();
+        c.mes = meses[0] || actual;
+        cambio = true;
+      }
+      if (c.mes < actual) {
+        c.saldoInicial = movimientos
+          .filter((m) => m.cuenta === c.id && mesDeFecha(m.fecha) >= c.mes && mesDeFecha(m.fecha) < actual)
+          .reduce((saldo, m) => saldo + (m.tipo === 'ingreso' ? m.monto : -m.monto), c.saldoInicial);
+        c.mes = actual;
+        cambio = true;
+      }
+    });
+    if (cambio) guardarTodo();
   }
   // Suma los saldos de todas las cuentas de un tipo de dinero: 'efectivo' o 'digital'
   function sumarMedio(medio) {
@@ -1031,10 +1061,10 @@
       .reduce((suma, c) => suma + saldoDeCuenta(c), 0);
   }
 
-  // Suma los montos de un tipo de movimiento: 'gasto' o 'ingreso'
+  // Suma los montos de un tipo de movimiento ('gasto' o 'ingreso') en el mes actual
   function sumar(tipo) {
     return movimientos
-      .filter((m) => m.tipo === tipo)
+      .filter((m) => m.tipo === tipo && mesDeFecha(m.fecha) === mesActual())
       .reduce((suma, m) => suma + m.monto, 0);
   }
 
@@ -1165,9 +1195,11 @@
   // 5. DIBUJAR: toma los datos y arma lo que ves en pantalla
   // =====================================================
   function dibujar() {
+    pasarAlMes();                        // si empezó un mes nuevo, el saldo de cierre pasa a ser el inicial
     const totalGastos = sumar('gasto');
     const totalIngresos = sumar('ingreso');
-    const balance = totalIngresos - totalGastos;
+    // El balance es lo que suman hoy tus cuentas: incluye su saldo inicial aunque no tengan movimientos
+    const balance = cuentas.reduce((suma, c) => suma + saldoDeCuenta(c), 0);
 
     dibujarRegistro();
 
@@ -1176,9 +1208,9 @@
     $('total-gastos').textContent = dinero(totalGastos);
     $('balance').textContent = dinero(balance);
     $('balance').className = balance >= 0 ? 'positivo' : 'negativo';
-    $('conteo').textContent =
-      movimientos.length === 0 ? 'Todavía no hay movimientos' :
-      movimientos.length === 1 ? '1 movimiento anotado' : movimientos.length + ' movimientos anotados';
+    const delMes = movimientos.filter((m) => mesDeFecha(m.fecha) === mesActual()).length;
+    const nombreMes = new Date().toLocaleDateString(IDIOMA, { month: 'long', year: 'numeric' });
+    $('conteo').textContent = `${nombreMes} · ${delMes} ${delMes === 1 ? 'movimiento' : 'movimientos'} este mes`;
 
     dibujarCuentas();
     dibujarDeudas();
@@ -1349,7 +1381,7 @@
       .map((c) => ({
         ...c,
         suma: movimientos
-          .filter((m) => m.tipo === tipo && m.cat === c.id)
+          .filter((m) => m.tipo === tipo && m.cat === c.id && mesDeFecha(m.fecha) === mesActual())
           .reduce((s, m) => s + m.monto, 0)
       }))
       .filter((c) => c.suma > 0)
@@ -1581,7 +1613,7 @@
       return;
     }
 
-    cuentas.push({ id: 'a' + nuevoId(), nombre: nombre, medio: medio, saldoInicial: saldoInicial });
+    cuentas.push({ id: 'a' + nuevoId(), nombre: nombre, medio: medio, saldoInicial: saldoInicial, mes: mesActual() });
     guardarTodo();
     $('nombre-cuenta').value = '';
     $('saldo-cuenta').value = '';
