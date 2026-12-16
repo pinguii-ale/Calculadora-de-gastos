@@ -212,10 +212,13 @@
   @media (min-width: 600px) {
     .agregar-cat { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr) auto; align-items: end; }
     .agregar-cuenta { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; }
-    .agregar-deuda { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: end; }
+    .agregar-deuda { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+    .agregar-deuda > .segmentos { grid-column: 1 / -1; }
+    .agregar-deuda > .principal { grid-column: 1 / -1; justify-self: start; }
     .agregar-ahorro { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) auto; align-items: end; }
   }
   .campo { display: grid; gap: 4px; min-width: 0; }
+  .campo[hidden] { display: none; }
   .campo label { font-size: 0.8125rem; color: var(--muted); }
   input, select, button { font: inherit; }
   input, select {
@@ -422,7 +425,7 @@
     <!-- PRÉSTAMOS Y DEUDAS -->
     <section class="card">
       <h2>Préstamos y deudas</h2>
-      <p class="sub">Indica el valor total y en cuántas cuotas lo pagas. La página calcula cuánto vale cada cuota.</p>
+      <p class="sub">Registra la deuda con el valor total o con el valor de cada cuota. Si cobran interés, la página calcula la cuota.</p>
       <div class="resumen-medio">
         <div class="cifra">
           <div class="etiqueta">Saldo pendiente total</div>
@@ -436,17 +439,36 @@
       <ul class="lista-cat" id="lista-deudas"></ul>
       <p class="nota" id="nota-deudas-ejemplo" hidden>Este préstamo es un ejemplo. Puedes quitarlo cuando quieras.</p>
       <form id="form-deuda" class="agregar-deuda" novalidate>
+        <div class="segmentos" id="modo-deuda" role="group" aria-label="Cómo registrar la deuda">
+          <button class="segmento" type="button" data-modo="total" aria-pressed="true">Tengo el valor total</button>
+          <button class="segmento" type="button" data-modo="cuota" aria-pressed="false">Tengo el valor de la cuota</button>
+        </div>
         <div class="campo">
           <label for="nombre-deuda">Nombre del préstamo o deuda</label>
           <input id="nombre-deuda" type="text" maxlength="40" placeholder="Ej: Préstamo del carro" autocomplete="off">
         </div>
-        <div class="campo">
-          <label for="total-deuda">Valor total</label>
+        <div class="campo" id="campo-total">
+          <label for="total-deuda">Valor total prestado</label>
           <input id="total-deuda" type="text" inputmode="numeric" placeholder="Ej: 1200000" autocomplete="off">
         </div>
+        <div class="campo" id="campo-cuota" hidden>
+          <label for="cuota-deuda">Valor de cada cuota</label>
+          <input id="cuota-deuda" type="text" inputmode="numeric" placeholder="Ej: 150000" autocomplete="off">
+        </div>
         <div class="campo">
-          <label for="cuotas-deuda">Número de cuotas</label>
+          <label for="cuotas-deuda" id="etiqueta-cuotas">Número de cuotas</label>
           <input id="cuotas-deuda" type="text" inputmode="numeric" placeholder="Ej: 12" autocomplete="off">
+        </div>
+        <div class="campo" id="campo-interes">
+          <label for="interes-deuda">¿Tiene interés?</label>
+          <select id="interes-deuda">
+            <option value="no">No</option>
+            <option value="si">Sí, interés mensual</option>
+          </select>
+        </div>
+        <div class="campo" id="campo-tasa" hidden>
+          <label for="tasa-deuda">Interés mensual (%)</label>
+          <input id="tasa-deuda" type="text" inputmode="decimal" placeholder="Ej: 2" autocomplete="off">
         </div>
         <button class="principal" type="submit">Agregar deuda</button>
       </form>
@@ -978,9 +1000,15 @@
       .reduce((suma, m) => suma + m.monto, 0);
   }
 
-  // Préstamos: la cuota es el total dividido entre el número de cuotas
+  // Préstamos: la cuota guardada, o el total dividido entre las cuotas (para deudas anteriores)
   function valorCuota(deuda) {
-    return Math.round(deuda.total / deuda.cuotas);
+    return deuda.cuota || Math.round(deuda.total / deuda.cuotas);
+  }
+  // Cuota fija con interés mensual (sistema francés): capital, número de cuotas y tasa en %
+  function cuotaConInteres(capital, cuotas, tasaMensual) {
+    const i = tasaMensual / 100;
+    if (i === 0) return Math.round(capital / cuotas);
+    return Math.round((capital * i) / (1 - Math.pow(1 + i, -cuotas)));
   }
   function estaPagada(deuda) {
     return deuda.pagadas >= deuda.cuotas;
@@ -1137,7 +1165,8 @@
             <div>
               <div class="desc">${escapar(d.nombre)} ${pagada ? '<span class="badge">Pagada</span>' : ''}</div>
               <div class="meta">Total ${dinero(d.total)} · ${d.cuotas} cuotas de ${dinero(valorCuota(d))}</div>
-              <div class="meta">${d.pagadas} de ${d.cuotas} cuotas pagadas</div>
+              ${d.tasa > 0 ? `<div class="meta">Interés ${String(d.tasa).replace('.', ',')}% mensual · intereses ${dinero(d.total - d.capital)}</div>` : ''}
+              <div class="meta">Faltan ${d.cuotas - d.pagadas} de ${d.cuotas} cuotas</div>
             </div>
             <span class="valor">${dinero(saldoDeuda(d))}</span>
           </div>
@@ -1280,13 +1309,39 @@
     if (cuentas.some((c) => c.id === anterior)) select.value = anterior;
   }
 
-  // Muestra debajo del campo de cuota cuánto vale cada cuota, mientras escribes
+  let modoDeuda = 'total';          // "total" o "cuota": cómo registras la deuda
+  function leerTasa() {
+    return parseFloat($('tasa-deuda').value.replace(',', '.')) || 0;
+  }
+  // Muestra u oculta los campos según la forma elegida y si hay interés
+  function pintarFormDeuda() {
+    const porTotal = modoDeuda === 'total';
+    $('campo-total').hidden = !porTotal;
+    $('campo-cuota').hidden = porTotal;
+    $('campo-interes').hidden = !porTotal;
+    $('campo-tasa').hidden = !(porTotal && $('interes-deuda').value === 'si');
+    $('etiqueta-cuotas').textContent = porTotal ? 'Número de cuotas' : 'Cuotas que faltan';
+    document.querySelectorAll('#modo-deuda [data-modo]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.modo === modoDeuda));
+    });
+    actualizarPrevia();
+  }
+  // Lo que se ve mientras escribes: cuánto vale cada cuota y cuánto falta por pagar
   function actualizarPrevia() {
-    const total = leerNumero('total-deuda');
     const cuotas = leerNumero('cuotas-deuda');
-    $('previa-deuda').textContent = total > 0 && cuotas > 0
-      ? `Cada cuota vale ${dinero(Math.round(total / cuotas))}.`
-      : '';
+    let texto = '';
+    if (modoDeuda === 'total') {
+      const capital = leerNumero('total-deuda');
+      const tasa = $('interes-deuda').value === 'si' ? leerTasa() : 0;
+      if (capital > 0 && cuotas > 0) {
+        const cuota = cuotaConInteres(capital, cuotas, tasa);
+        texto = `Cada cuota vale ${dinero(cuota)}` + (tasa > 0 ? ` y pagarás ${dinero(cuota * cuotas)} en total.` : '.');
+      }
+    } else {
+      const cuota = leerNumero('cuota-deuda');
+      if (cuota > 0 && cuotas > 0) texto = `Lo que falta por pagar es ${dinero(cuota * cuotas)}.`;
+    }
+    $('previa-deuda').textContent = texto;
   }
 
   function dibujarBotonBorrar() {
@@ -1428,13 +1483,18 @@
   });
 
   // Registrar un préstamo: el valor de cada cuota se calcula solo
-  $('total-deuda').addEventListener('input', actualizarPrevia);
-  $('cuotas-deuda').addEventListener('input', actualizarPrevia);
+  ['total-deuda', 'cuotas-deuda', 'cuota-deuda', 'tasa-deuda'].forEach((id) => $(id).addEventListener('input', actualizarPrevia));
+  $('interes-deuda').addEventListener('change', pintarFormDeuda);
+  document.querySelector('#modo-deuda').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-modo]');
+    if (!boton) return;
+    modoDeuda = boton.dataset.modo;
+    pintarFormDeuda();
+  });
 
   $('form-deuda').addEventListener('submit', (evento) => {
     evento.preventDefault();
     const nombre = $('nombre-deuda').value.trim().replace(/\s+/g, ' ');
-    const total = leerNumero('total-deuda');
     const cuotas = leerNumero('cuotas-deuda');
     const estado = $('estado-deuda');
 
@@ -1443,24 +1503,51 @@
       $('nombre-deuda').focus();
       return;
     }
-    if (total <= 0) {
-      mostrarEstado(estado, 'Escribe el valor total, solo con números.', true);
-      $('total-deuda').focus();
-      return;
-    }
     if (cuotas < 1 || cuotas > 360) {
       mostrarEstado(estado, 'El número de cuotas debe estar entre 1 y 360.', true);
       $('cuotas-deuda').focus();
       return;
     }
 
-    deudas.push({ id: 'd' + nuevoId(), nombre: nombre, total: total, cuotas: cuotas, pagadas: 0 });
+    let cuota, capital, total, tasa = 0;
+    if (modoDeuda === 'total') {
+      capital = leerNumero('total-deuda');
+      if (capital <= 0) {
+        mostrarEstado(estado, 'Escribe el valor total, solo con números.', true);
+        $('total-deuda').focus();
+        return;
+      }
+      if ($('interes-deuda').value === 'si') {
+        tasa = leerTasa();
+        if (tasa <= 0 || tasa > 100) {
+          mostrarEstado(estado, 'Escribe el interés mensual en porcentaje, por ejemplo 2.', true);
+          $('tasa-deuda').focus();
+          return;
+        }
+      }
+      cuota = cuotaConInteres(capital, cuotas, tasa);
+      total = tasa > 0 ? cuota * cuotas : capital;
+    } else {
+      cuota = leerNumero('cuota-deuda');
+      if (cuota <= 0) {
+        mostrarEstado(estado, 'Escribe el valor de cada cuota, solo con números.', true);
+        $('cuota-deuda').focus();
+        return;
+      }
+      capital = cuota * cuotas;
+      total = capital;
+    }
+
+    deudas.push({ id: 'd' + nuevoId(), nombre: nombre, total: total, capital: capital, cuota: cuota, cuotas: cuotas, pagadas: 0, tasa: tasa });
     guardarTodo();
     $('nombre-deuda').value = '';
     $('total-deuda').value = '';
+    $('cuota-deuda').value = '';
     $('cuotas-deuda').value = '';
-    actualizarPrevia();
-    mostrarEstado(estado, `Registraste «${nombre}» en ${cuotas} cuotas.`, false);
+    $('tasa-deuda').value = '';
+    $('interes-deuda').value = 'no';
+    pintarFormDeuda();
+    mostrarEstado(estado, `Registraste «${nombre}»: ${cuotas} cuotas de ${dinero(cuota)}.`, false);
     dibujar();
   });
 
@@ -1928,6 +2015,7 @@
   aplicarApariencia();
   pintarApariencia();
 
+  pintarFormDeuda();
   dibujar();
   mostrarPagina();
 </script>
