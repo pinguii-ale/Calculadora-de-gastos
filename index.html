@@ -1,14 +1,12 @@
 <title>Calculadora de gastos</title>
-<meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos, con tres páginas. Inicio sirve para anotar movimientos, administrar cuentas, préstamos con el valor de cada cuota y metas de ahorro. Reportes muestra el resumen de ingresos, gastos y balance, el desglose por categoría y el historial. Categorías permite crear categorías con un ícono para reconocerlas fácil. Sirve como presupuesto mensual sencillo y como primer proyecto para aprender a programar.">
+<meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos, con varias hojas de registro. Cada hoja tiene su nombre y su foto, y guarda sus propias cuentas, movimientos, préstamos con el valor de cada cuota, metas de ahorro y categorías con íconos. Reportes muestra el resumen, el desglose y el historial. Editar permite cambiar paletas, colores y fuentes. Sirve como presupuesto sencillo y como primer proyecto para aprender a programar.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&family=Lora:wght@400;500;600&family=Playfair+Display:wght@500;700&family=Nunito:wght@400;600;700&family=Poppins:wght@400;500;600&family=Roboto:wght@400;500;600&family=Roboto+Slab:wght@500;700&display=swap">
 <style>
-  /* Diseño: una columna angosta con tres páginas.
-     Inicio: lo que se edita (cuentas, deudas, ahorro, anotar).
-     Reportes: lo que se consulta (resumen, desglose, historial).
-     Categorías: crear y cambiar categorías con su ícono. */
+  /* Diseño: una columna angosta con tres páginas (Inicio, Reportes y Editar).
+     Cada hoja de registro guarda sus propios datos. */
 
   /* ---------- COLORES Y LETRAS (todo el diseño sale de estas variables) ---------- */
   :root {
@@ -89,15 +87,9 @@
   .nota { background: var(--tint); border-radius: 8px; padding: 10px 12px; margin: 0; font-size: 0.9375rem; }
   .nota[hidden] { display: none; }
 
-  /* ---------- ÍCONOS DE CATEGORÍA ---------- */
-  .icono {
-    width: 34px; height: 34px; border-radius: 50%;
-    display: grid; place-items: center;
-    font-size: 1.05rem; line-height: 1; flex: none;
-  }
-  .icono.sm { width: 24px; height: 24px; font-size: 0.8rem; }
-
-  /* ---------- PESTAÑAS ENTRE PÁGINAS ---------- */
+  /* ---------- ENCABEZADO Y NAVEGACIÓN ---------- */
+  .encabezado { text-align: center; display: grid; gap: 6px; margin-top: -4px; }
+  .navegacion { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pestanas {
     display: flex; gap: 4px; padding: 4px; flex-wrap: wrap;
     border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
@@ -109,16 +101,45 @@
   }
   .pestanas a:hover { color: var(--ink); }
   .pestanas a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
-
-  /* Encabezado centrado y fila de navegación: Inicio y Reportes juntos, Editar aparte */
-  .encabezado { text-align: center; display: grid; gap: 6px; margin-top: -4px; }
-  .navegacion { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; }
   .boton-editar {
     padding: 8px 18px; border: 1px solid var(--accent); border-radius: 999px;
     color: var(--accent); text-decoration: none; font-weight: 600;
   }
   .boton-editar:hover { background: var(--tint); }
   .boton-editar[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+
+  /* ---------- REGISTRO Y HOJAS ---------- */
+  .registro-cuerpo { display: grid; gap: 16px; justify-items: center; }
+  @media (min-width: 600px) {
+    .registro-cuerpo { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: stretch; }
+  }
+  .avatar-wrap { display: grid; justify-items: center; gap: 8px; }
+  .avatar-grande, .avatar-mini {
+    display: grid; place-items: center; flex: none;
+    border-radius: 50%; object-fit: cover;
+    background: var(--tint); color: var(--accent);
+    font-family: var(--font-display); font-weight: 700;
+    border: 1px solid var(--line);
+  }
+  .avatar-grande { width: 112px; height: 112px; font-size: 2.5rem; }
+  .avatar-mini { width: 28px; height: 28px; font-size: 0.8rem; }
+  .registro-datos { display: grid; gap: 10px; min-width: 0; }
+  .foto-boton {
+    display: inline-block; cursor: pointer; color: var(--accent);
+    padding: 6px 10px; border-radius: 8px; font-weight: 600; font-size: 0.9375rem;
+  }
+  .foto-boton:hover { background: var(--tint); }
+  .hojas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .hoja {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 14px 5px 5px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--bg); color: var(--ink); font-weight: 500;
+  }
+  .hoja[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .agregar-hoja { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 600px) {
+    .agregar-hoja { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+  }
 
   /* ---------- RESUMEN ---------- */
   .resumen, .resumen-medio { display: grid; gap: 16px; }
@@ -146,6 +167,14 @@
   .leyenda { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .leyenda li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 0.9375rem; }
   .leyenda li.vacio-leyenda { display: block; color: var(--muted); }
+
+  /* ---------- ÍCONOS DE CATEGORÍA ---------- */
+  .icono {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 1.05rem; line-height: 1; flex: none;
+  }
+  .icono.sm { width: 24px; height: 24px; font-size: 0.8rem; }
 
   /* ---------- FORMULARIOS ---------- */
   .segmentos {
@@ -185,6 +214,7 @@
     min-width: 0;
   }
   input::placeholder { color: var(--muted); opacity: 0.8; }
+  input[type="color"] { padding: 4px; cursor: pointer; }
   button { cursor: pointer; }
   .principal {
     height: 44px;
@@ -273,7 +303,6 @@
   @media (min-width: 600px) {
     .colores { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  input[type="color"] { padding: 4px; cursor: pointer; }
 
   @media (prefers-reduced-motion: reduce) { .barra span, .progreso span { transition: none; } }
 </style>
@@ -294,6 +323,41 @@
 
   <!-- ===================== PÁGINA: INICIO (lo que se edita) ===================== -->
   <div class="vista" data-vista="inicio">
+
+    <!-- REGISTRO: foto, nombre y hojas de registro -->
+    <section class="card">
+      <h2>Registro</h2>
+      <div class="registro-cuerpo">
+        <div class="avatar-wrap">
+          <div id="avatar"></div>
+          <label class="foto-boton" for="foto-hoja">Cambiar foto</label>
+          <input id="foto-hoja" type="file" accept="image/*" hidden>
+          <button class="texto-boton" type="button" id="quitar-foto" hidden>Quitar foto</button>
+        </div>
+        <div class="registro-datos">
+          <div class="campo">
+            <label for="nombre-hoja">Nombre de esta hoja</label>
+            <input id="nombre-hoja" type="text" maxlength="30" autocomplete="off">
+          </div>
+          <p class="meta" id="resumen-hoja"></p>
+          <div class="acciones">
+            <button class="texto-boton peligro" type="button" id="quitar-hoja">Quitar esta hoja</button>
+          </div>
+        </div>
+      </div>
+      <div>
+        <h3>Hojas de registro</h3>
+        <div class="hojas" id="lista-hojas"></div>
+      </div>
+      <form id="form-hoja" class="agregar-hoja" novalidate>
+        <div class="campo">
+          <label for="nueva-hoja">Nombre de la nueva hoja (opcional)</label>
+          <input id="nueva-hoja" type="text" maxlength="30" placeholder="Ej: Resumen 4" autocomplete="off">
+        </div>
+        <button class="principal" type="submit">Nueva hoja</button>
+      </form>
+      <p class="estado" id="estado-hoja" role="status"></p>
+    </section>
 
     <!-- MIS CUENTAS -->
     <section class="card">
@@ -427,7 +491,7 @@
 
     <!-- RESUMEN: se recalcula cada vez que agregas, quitas o cambias algo -->
     <section class="card" aria-live="polite">
-      <h2>Resumen</h2>
+      <h2 id="titulo-resumen">Resumen</h2>
       <div class="resumen">
         <div class="cifra ingresos">
           <div class="etiqueta">Ingresos</div>
@@ -473,7 +537,7 @@
     </section>
   </div>
 
-  <!-- ===================== PÁGINA: CATEGORÍAS (aquí se hacen los cambios) ===================== -->
+  <!-- ===================== PÁGINA: EDITAR (categorías y apariencia) ===================== -->
   <div class="vista" data-vista="editar" hidden>
 
     <!-- CREAR CATEGORÍA -->
@@ -590,7 +654,7 @@
   ];
   const ICONO_POR_DEFECTO = '🏷️';
 
-  // Categorías con las que empieza la página.
+  // Categorías con las que empieza cada hoja nueva.
   // "fija: true" significa que no se puede quitar (son el cajón de respaldo).
   const CATEGORIAS_INICIALES = [
     { id: 'mercado',       nombre: 'Mercado',           tipo: 'gasto',   color: '#3D5A80', icono: '🛒' },
@@ -604,7 +668,7 @@
     { id: 'otros-ingreso', nombre: 'Otros ingresos',    tipo: 'ingreso', color: '#9AA3AD', icono: '📦', fija: true }
   ];
 
-  // Cuentas con las que empieza la página. "medio" dice si el dinero es en efectivo o digital.
+  // Cuentas con las que empieza cada hoja nueva. "medio" dice si el dinero es en efectivo o digital.
   const CUENTAS_INICIALES = [
     { id: 'efectivo',  nombre: 'Efectivo',          medio: 'efectivo', saldoInicial: 0 },
     { id: 'banco',     nombre: 'Cuenta bancaria',   medio: 'digital',  saldoInicial: 0 },
@@ -620,14 +684,19 @@
   const NOMBRE_MEDIO = { efectivo: 'Efectivo', digital: 'Digital' };
 
   // =====================================================
-  // 2. DATOS: todo vive en estas variables y se guarda en el navegador
+  // 2. DATOS: cada hoja de registro guarda sus propios datos en el navegador
   // =====================================================
-  const CLAVE_MOVIMIENTOS = 'calculadora-gastos-v1';     // los movimientos
-  const CLAVE_CATEGORIAS = 'calculadora-categorias-v1';  // las categorías
-  const CLAVE_CUENTAS = 'calculadora-cuentas-v1';        // las cuentas
-  const CLAVE_DEUDAS = 'calculadora-deudas-v1';          // préstamos y deudas
-  const CLAVE_AHORROS = 'calculadora-ahorros-v1';        // metas de ahorro
+  const CLAVE_HOJAS = 'calculadora-hojas-v1';            // todas las hojas
+  // Claves de la versión anterior (sin hojas); se leen solo una vez para no perder tus datos
+  const CLAVE_MOVIMIENTOS = 'calculadora-gastos-v1';
+  const CLAVE_CATEGORIAS = 'calculadora-categorias-v1';
+  const CLAVE_CUENTAS = 'calculadora-cuentas-v1';
+  const CLAVE_DEUDAS = 'calculadora-deudas-v1';
+  const CLAVE_AHORROS = 'calculadora-ahorros-v1';
 
+  let hojas = [];                 // cada hoja: { id, nombre, foto, datos }
+  let activaId = null;            // la hoja que se está usando
+  // Las variables de abajo son de la hoja activa; toda la página las usa
   let categorias = [];
   let cuentas = [];
   let movimientos = [];
@@ -635,6 +704,7 @@
   let ahorros = [];
   let tipoActual = 'gasto';       // el botón "Gasto" o "Ingreso" que está marcado
   let pidiendoConfirmacion = false;
+  let pidiendoQuitarHoja = false;
 
   function nuevoId() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -652,37 +722,20 @@
   function escribir(clave, valor) {
     try { localStorage.setItem(clave, JSON.stringify(valor)); } catch (e) {}
   }
-  function guardarTodo() {
-    escribir(CLAVE_MOVIMIENTOS, movimientos);
-    escribir(CLAVE_CATEGORIAS, categorias);
-    escribir(CLAVE_CUENTAS, cuentas);
-    escribir(CLAVE_DEUDAS, deudas);
-    escribir(CLAVE_AHORROS, ahorros);
+
+  function hojaActiva() {
+    return hojas.find((h) => h.id === activaId) || hojas[0];
   }
 
-  // Carga las categorías guardadas, o las iniciales si es la primera vez.
-  // Siempre se asegura de que las categorías fijas existan y de que tengan ícono.
-  function cargarCategorias() {
-    const guardadas = leer(CLAVE_CATEGORIAS);
-    const lista = Array.isArray(guardadas) && guardadas.length
-      ? guardadas
-      : CATEGORIAS_INICIALES.map((c) => ({ ...c }));
-    CATEGORIAS_INICIALES.filter((c) => c.fija).forEach((fija) => {
-      if (!lista.some((c) => c.id === fija.id)) lista.push({ ...fija });
-    });
-    return lista.map((c) => {
-      if (c.icono) return c;
-      const original = CATEGORIAS_INICIALES.find((x) => x.id === c.id);
-      return { ...c, icono: original ? original.icono : (c.tipo === 'ingreso' ? '💰' : ICONO_POR_DEFECTO) };
-    });
-  }
-
-  // Carga las cuentas guardadas, o las iniciales. Siempre queda al menos una.
-  function cargarCuentas() {
-    const guardadas = leer(CLAVE_CUENTAS);
-    return Array.isArray(guardadas) && guardadas.length
-      ? guardadas
-      : CUENTAS_INICIALES.map((c) => ({ ...c }));
+  // Datos de una hoja nueva, sin ejemplos
+  function datosNuevos() {
+    return {
+      categorias: CATEGORIAS_INICIALES.map((c) => ({ ...c })),
+      cuentas: CUENTAS_INICIALES.map((c) => ({ ...c })),
+      movimientos: [],
+      deudas: [],
+      ahorros: []
+    };
   }
 
   // Ejemplos para la primera vez que abres la página
@@ -707,8 +760,6 @@
       ejemplo: true
     }));
   }
-
-  // Préstamos y metas de ejemplo para la primera vez
   function deudasDeEjemplo() {
     return [
       { id: 'd' + nuevoId(), nombre: 'Préstamo para el computador', total: 1200000, cuotas: 12, pagadas: 3, ejemplo: true }
@@ -719,6 +770,92 @@
       { id: 'a' + nuevoId(), nombre: 'Viaje a la playa', meta: 1500000, ahorrado: 450000, ejemplo: true },
       { id: 'a' + nuevoId(), nombre: 'Fondo de emergencia', meta: 3000000, ahorrado: 0, ejemplo: true }
     ];
+  }
+
+  // Completa y corrige los datos guardados, por si son de una versión anterior
+  function normalizarCategorias(guardadas) {
+    const lista = Array.isArray(guardadas) && guardadas.length
+      ? guardadas
+      : CATEGORIAS_INICIALES.map((c) => ({ ...c }));
+    CATEGORIAS_INICIALES.filter((c) => c.fija).forEach((fija) => {
+      if (!lista.some((c) => c.id === fija.id)) lista.push({ ...fija });
+    });
+    return lista.map((c) => {
+      if (c.icono) return c;
+      const original = CATEGORIAS_INICIALES.find((x) => x.id === c.id);
+      return { ...c, icono: original ? original.icono : (c.tipo === 'ingreso' ? '💰' : ICONO_POR_DEFECTO) };
+    });
+  }
+  function normalizarCuentas(guardadas) {
+    return Array.isArray(guardadas) && guardadas.length
+      ? guardadas
+      : CUENTAS_INICIALES.map((c) => ({ ...c }));
+  }
+  function normalizarMovimientos(guardados) {
+    if (!Array.isArray(guardados)) return [];
+    return guardados.map((m) => {
+      // Los datos viejos no tenían tipo ni cuenta: eran gastos en efectivo
+      const movimiento = { tipo: 'gasto', ...m };
+      if (!cuentas.some((c) => c.id === movimiento.cuenta)) movimiento.cuenta = cuentas[0].id;
+      return movimiento;
+    });
+  }
+
+  // Pone los datos de una hoja en las variables que usa toda la página
+  function activarHoja(id) {
+    const hoja = hojas.find((h) => h.id === id) || hojas[0];
+    activaId = hoja.id;
+    const d = hoja.datos || {};
+    categorias = normalizarCategorias(d.categorias);
+    cuentas = normalizarCuentas(d.cuentas);
+    movimientos = normalizarMovimientos(d.movimientos);
+    deudas = Array.isArray(d.deudas) ? d.deudas : [];
+    ahorros = Array.isArray(d.ahorros) ? d.ahorros : [];
+
+    // Quitar las categorías de prueba que ya no existen, si no tienen movimientos
+    categorias = categorias.filter((c) => !['deudas', 'ahorro'].includes(c.id) || movimientos.some((m) => m.cat === c.id));
+    movimientos.forEach((m) => { if (!categoriaPorId(m.cat)) m.cat = cajonDeRespaldo(m.tipo); });
+  }
+
+  // Guarda lo que se ve en la hoja activa
+  function guardarHojaActiva() {
+    const hoja = hojaActiva();
+    if (hoja) hoja.datos = { categorias, cuentas, movimientos, deudas, ahorros };
+  }
+  function guardarTodo() {
+    guardarHojaActiva();
+    escribir(CLAVE_HOJAS, { activa: activaId, hojas: hojas });
+  }
+
+  // Carga las hojas guardadas. Si es la primera vez con hojas, tus datos anteriores pasan a "Resumen 1".
+  function cargarHojas() {
+    const guardado = leer(CLAVE_HOJAS);
+    if (guardado && Array.isArray(guardado.hojas) && guardado.hojas.length) {
+      hojas = guardado.hojas;
+      activarHoja(guardado.activa);
+      return;
+    }
+    const base = datosNuevos();
+    const viejos = {
+      movimientos: leer(CLAVE_MOVIMIENTOS),
+      categorias: leer(CLAVE_CATEGORIAS),
+      cuentas: leer(CLAVE_CUENTAS),
+      deudas: leer(CLAVE_DEUDAS),
+      ahorros: leer(CLAVE_AHORROS)
+    };
+    hojas = [{
+      id: 'h1',
+      nombre: 'Resumen 1',
+      foto: null,
+      datos: {
+        categorias: viejos.categorias || base.categorias,
+        cuentas: viejos.cuentas || base.cuentas,
+        movimientos: viejos.movimientos || movimientosDeEjemplo(),
+        deudas: viejos.deudas || deudasDeEjemplo(),
+        ahorros: viejos.ahorros || ahorrosDeEjemplo()
+      }
+    }];
+    activarHoja('h1');
   }
 
   // =====================================================
@@ -830,8 +967,15 @@
     return total > 0 ? Math.min(100, Math.round((parte / total) * 100)) : 0;
   }
 
+  // Foto de una hoja: la imagen si existe, o la inicial de su nombre
+  function avatarHtml(hoja, clase) {
+    if (hoja.foto) return `<img class="${clase}" src="${hoja.foto}" alt="Foto de ${escapar(hoja.nombre)}">`;
+    const inicial = (hoja.nombre || '?').trim().charAt(0).toUpperCase();
+    return `<span class="${clase}" aria-hidden="true">${escapar(inicial)}</span>`;
+  }
+
   // =====================================================
-  // 4. PÁGINAS: muestra Inicio, Reportes o Categorías según el enlace
+  // 4. PÁGINAS: muestra Inicio, Reportes o Editar según el enlace
   // =====================================================
   const PAGINAS = ['inicio', 'reportes', 'editar'];
 
@@ -858,6 +1002,8 @@
     const totalIngresos = sumar('ingreso');
     const balance = totalIngresos - totalGastos;
 
+    dibujarRegistro();
+
     // Resumen: ingresos, gastos y lo que queda
     $('total-ingresos').textContent = dinero(totalIngresos);
     $('total-gastos').textContent = dinero(totalGastos);
@@ -882,6 +1028,24 @@
 
     $('nota-ejemplos').hidden = !movimientos.some((m) => m.ejemplo);
     dibujarBotonBorrar();
+  }
+
+  // Registro: foto, nombre y la lista de hojas
+  function dibujarRegistro() {
+    const hoja = hojaActiva();
+    $('avatar').innerHTML = avatarHtml(hoja, 'avatar-grande');
+    $('nombre-hoja').value = hoja.nombre;
+    $('quitar-foto').hidden = !hoja.foto;
+    $('quitar-hoja').textContent = pidiendoQuitarHoja ? 'Sí, quitar esta hoja' : 'Quitar esta hoja';
+    $('quitar-hoja').disabled = hojas.length <= 1;
+    $('resumen-hoja').textContent =
+      `${movimientos.length} ${movimientos.length === 1 ? 'movimiento' : 'movimientos'} · ${cuentas.length} ${cuentas.length === 1 ? 'cuenta' : 'cuentas'}`;
+    $('titulo-resumen').textContent = `Resumen · ${hoja.nombre}`;
+    $('lista-hojas').innerHTML = hojas.map((h) => `
+      <button class="hoja" type="button" data-hoja="${escapar(h.id)}" aria-pressed="${h.id === activaId}">
+        ${avatarHtml(h, 'avatar-mini')}
+        <span>${escapar(h.nombre)}</span>
+      </button>`).join('');
   }
 
   function dibujarCuentas() {
@@ -1024,7 +1188,7 @@
     }).join('');
   }
 
-  // Lista de categorías en la página Categorías: ícono, menú para cambiarlo y botón para quitar
+  // Lista de categorías en la página Editar: ícono, menú para cambiarlo y botón para quitar
   function dibujarCategorias() {
     [['gasto', 'lista-cat-gasto'], ['ingreso', 'lista-cat-ingreso']].forEach(([tipo, idLista]) => {
       $(idLista).innerHTML = categoriasDe(tipo).map((c) => {
@@ -1385,6 +1549,111 @@
     dibujar();
   });
 
+  // ----- Hojas de registro -----
+
+  // Abrir otra hoja
+  $('lista-hojas').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-hoja]');
+    if (!boton || boton.dataset.hoja === activaId) return;
+    guardarHojaActiva();
+    activarHoja(boton.dataset.hoja);
+    pidiendoQuitarHoja = false;
+    pidiendoConfirmacion = false;
+    guardarTodo();
+    mostrarEstado($('estado-hoja'), `Abriste «${hojaActiva().nombre}».`, false);
+    dibujar();
+  });
+
+  // Crear una hoja nueva, vacía
+  $('form-hoja').addEventListener('submit', (evento) => {
+    evento.preventDefault();
+    const escrito = $('nueva-hoja').value.trim().replace(/\s+/g, ' ');
+    const nombre = escrito || `Resumen ${hojas.length + 1}`;
+    const estado = $('estado-hoja');
+
+    guardarHojaActiva();
+    hojas.push({ id: 'h' + nuevoId(), nombre: nombre, foto: null, datos: datosNuevos() });
+    activarHoja(hojas[hojas.length - 1].id);
+    pidiendoQuitarHoja = false;
+    pidiendoConfirmacion = false;
+    guardarTodo();
+    $('nueva-hoja').value = '';
+    mostrarEstado(estado, `Creaste la hoja «${nombre}».`, false);
+    dibujar();
+  });
+
+  // Cambiar el nombre de la hoja
+  $('nombre-hoja').addEventListener('change', (evento) => {
+    const nombre = evento.target.value.trim().replace(/\s+/g, ' ');
+    if (nombre) hojaActiva().nombre = nombre;
+    guardarTodo();
+    dibujar();
+  });
+
+  // Cambiar la foto: se recorta al centro y se reduce para que ocupe poco espacio
+  $('foto-hoja').addEventListener('change', (evento) => {
+    const archivo = evento.target.files && evento.target.files[0];
+    evento.target.value = '';
+    const estado = $('estado-hoja');
+    if (!archivo) return;
+    if (!archivo.type.startsWith('image/')) {
+      mostrarEstado(estado, 'Elige un archivo de imagen, como JPG o PNG.', true);
+      return;
+    }
+
+    const lector = new FileReader();
+    lector.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const lado = 160;
+        const lienzo = document.createElement('canvas');
+        lienzo.width = lado;
+        lienzo.height = lado;
+        const dibujo = lienzo.getContext('2d');
+        const medida = Math.min(img.width, img.height);
+        const sx = (img.width - medida) / 2;
+        const sy = (img.height - medida) / 2;
+        dibujo.drawImage(img, sx, sy, medida, medida, 0, 0, lado, lado);
+        hojaActiva().foto = lienzo.toDataURL('image/jpeg', 0.85);
+        guardarTodo();
+        mostrarEstado(estado, 'Cambiaste la foto de la hoja.', false);
+        dibujar();
+      };
+      img.onerror = () => mostrarEstado(estado, 'No pude leer esa imagen. Prueba con otra.', true);
+      img.src = lector.result;
+    };
+    lector.readAsDataURL(archivo);
+  });
+
+  $('quitar-foto').addEventListener('click', () => {
+    hojaActiva().foto = null;
+    guardarTodo();
+    mostrarEstado($('estado-hoja'), 'Quitaste la foto.', false);
+    dibujar();
+  });
+
+  // Quitar la hoja: primero pide confirmar con otro clic
+  $('quitar-hoja').addEventListener('click', () => {
+    const estado = $('estado-hoja');
+    if (hojas.length <= 1) {
+      mostrarEstado(estado, 'Debe quedar al menos una hoja.', true);
+      return;
+    }
+    if (!pidiendoQuitarHoja) {
+      pidiendoQuitarHoja = true;
+      mostrarEstado(estado, 'Toca otra vez para confirmar que quieres quitar esta hoja.', true);
+      dibujar();
+      return;
+    }
+    const nombre = hojaActiva().nombre;
+    hojas = hojas.filter((h) => h.id !== activaId);
+    pidiendoQuitarHoja = false;
+    activarHoja(hojas[0].id);
+    guardarTodo();
+    mostrarEstado(estado, `Quitaste la hoja «${nombre}».`, false);
+    dibujar();
+  });
+
   // =====================================================
   // 6b. APARIENCIA: paletas prearmadas, colores y fuentes
   // =====================================================
@@ -1515,28 +1784,7 @@
   // =====================================================
   // 7. ARRANQUE: lo primero que se ejecuta al abrir la página
   // =====================================================
-  categorias = cargarCategorias();
-  cuentas = cargarCuentas();
-
-  const guardadosMovimientos = leer(CLAVE_MOVIMIENTOS);
-  movimientos = Array.isArray(guardadosMovimientos)
-    ? guardadosMovimientos.map((m) => {
-        // Los datos viejos no tenían tipo ni cuenta: eran gastos en efectivo
-        const movimiento = { tipo: 'gasto', ...m };
-        if (!cuentaPorId(movimiento.cuenta)) movimiento.cuenta = cuentas[0].id;
-        return movimiento;
-      })
-    : movimientosDeEjemplo();
-
-  const guardadasDeudas = leer(CLAVE_DEUDAS);
-  deudas = Array.isArray(guardadasDeudas) ? guardadasDeudas : deudasDeEjemplo();
-
-  const guardadosAhorros = leer(CLAVE_AHORROS);
-  ahorros = Array.isArray(guardadosAhorros) ? guardadosAhorros : ahorrosDeEjemplo();
-
-  // Quitar las categorías de prueba que ya no existen, si no tienen movimientos
-  categorias = categorias.filter((c) => !['deudas', 'ahorro'].includes(c.id) || movimientos.some((m) => m.cat === c.id));
-  movimientos.forEach((m) => { if (!categoriaPorId(m.cat)) m.cat = cajonDeRespaldo(m.tipo); });
+  cargarHojas();
 
   // Menú de íconos para crear categorías
   $('icono-categoria').innerHTML = opcionesIconos(ICONO_POR_DEFECTO);
