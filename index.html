@@ -372,6 +372,8 @@
     { id: 'transporte',    nombre: 'Transporte',        tipo: 'gasto',   color: '#5B6B7C' },
     { id: 'hogar',         nombre: 'Hogar y servicios', tipo: 'gasto',   color: '#A08B67' },
     { id: 'ocio',          nombre: 'Ocio',              tipo: 'gasto',   color: '#6E5A8C' },
+    { id: 'deudas',  nombre: 'Deudas',           tipo: 'gasto',   color: '#8C5E58' },
+    { id: 'ahorro',  nombre: 'Inicio de ahorro', tipo: 'gasto',   color: '#4B6B8A' },
     { id: 'otros',         nombre: 'Otros',             tipo: 'gasto',   color: '#9AA3AD', fija: true },
     { id: 'salario',       nombre: 'Salario',           tipo: 'ingreso', color: '#2F7A4F' },
     { id: 'extra',         nombre: 'Ingresos extra',    tipo: 'ingreso', color: '#4B8F8A' },
@@ -438,6 +440,13 @@
     CATEGORIAS_INICIALES.filter((c) => c.fija).forEach((fija) => {
       if (!lista.some((c) => c.id === fija.id)) lista.push({ ...fija });
     });
+    // Categorías que se agregaron después: se añaden una sola vez a las que ya tenías
+    if (!leer('calculadora-migracion-deudas-ahorro')) {
+      CATEGORIAS_INICIALES.filter((c) => ['deudas', 'ahorro'].includes(c.id))
+        .filter((c) => !lista.some((x) => x.id === c.id))
+        .forEach((c) => lista.push({ ...c }));
+      escribir('calculadora-migracion-deudas-ahorro', true);
+    }
     return lista;
   }
 
