@@ -361,7 +361,7 @@
         <h3>Nueva hoja</h3>
         <form id="form-hoja" class="agregar-hoja" novalidate>
           <div class="campo">
-            <label for="nueva-hoja">Nombre de la nueva hoja (opcional)</label>
+            <label for="nueva-hoja">Nombre de la nueva hoja</label>
             <input id="nueva-hoja" type="text" maxlength="30" placeholder="Ej: Resumen 4" autocomplete="off">
           </div>
           <button class="principal" type="submit">Nueva hoja</button>
@@ -414,7 +414,7 @@
           </select>
         </div>
         <div class="campo">
-          <label for="saldo-cuenta">Saldo inicial (opcional)</label>
+          <label for="saldo-cuenta">Saldo inicial</label>
           <input id="saldo-cuenta" type="text" inputmode="numeric" placeholder="Ej: 150000" autocomplete="off">
         </div>
         <button class="principal" type="submit">Crear cuenta</button>
@@ -492,7 +492,7 @@
           <input id="nombre-ahorro" type="text" maxlength="40" placeholder="Ej: Viaje a la playa" autocomplete="off">
         </div>
         <div class="campo">
-          <label for="meta-ahorro">Meta en pesos (opcional)</label>
+          <label for="meta-ahorro">Meta en pesos</label>
           <input id="meta-ahorro" type="text" inputmode="numeric" placeholder="Ej: 1500000" autocomplete="off">
         </div>
         <button class="principal" type="submit">Crear meta</button>
@@ -1029,6 +1029,18 @@
   function porcentaje(parte, total) {
     return total > 0 ? Math.min(100, Math.round((parte / total) * 100)) : 0;
   }
+  // Antes de agregar algo: todas las casillas visibles deben estar llenas. Si falta alguna, dice cuáles.
+  function revisarCampos(estado, campos) {
+    const vacias = campos
+      .filter(([id]) => {
+        const campo = $(id).closest('.campo');
+        return !(campo && campo.hidden) && !$(id).value.trim();
+      })
+      .map(([, nombre]) => nombre);
+    if (vacias.length === 0) return true;
+    mostrarEstado(estado, `Falta llenar: ${vacias.join(', ')}.`, true);
+    return false;
+  }
 
   // Foto de una hoja: la imagen si existe, o la inicial de su nombre
   function avatarHtml(hoja, clase) {
@@ -1381,8 +1393,9 @@
     const categoriaId = $('categoria').value;
     const categoria = categoriaPorId(categoriaId);
     const cuentaId = $('cuenta-movimiento').value;
-    const descripcion = $('descripcion').value.trim() || (categoria ? categoria.nombre : 'Movimiento');
+    const descripcion = $('descripcion').value.trim();
 
+    if (!revisarCampos($('error'), [['descripcion', 'Descripción'], ['valor', 'Valor en pesos'], ['categoria', 'Categoría'], ['cuenta-movimiento', 'Cuenta']])) return;
     if (!monto || monto <= 0) {
       $('error').textContent = 'Escribe un valor mayor que cero, solo con números.';
       $('valor').focus();
@@ -1439,6 +1452,7 @@
     const medio = $('medio-cuenta').value;
     const saldoInicial = leerNumero('saldo-cuenta');
     const estado = $('estado-cuenta');
+    if (!revisarCampos(estado, [['nombre-cuenta', 'Nombre de la cuenta'], ['medio-cuenta', 'Tipo de dinero'], ['saldo-cuenta', 'Saldo inicial']])) return;
 
     if (!nombre) {
       mostrarEstado(estado, 'Escribe un nombre para la cuenta.', true);
@@ -1497,6 +1511,14 @@
     const nombre = $('nombre-deuda').value.trim().replace(/\s+/g, ' ');
     const cuotas = leerNumero('cuotas-deuda');
     const estado = $('estado-deuda');
+    const camposDeuda = [['nombre-deuda', 'Nombre del préstamo o deuda'], ['cuotas-deuda', modoDeuda === 'total' ? 'Número de cuotas' : 'Cuotas que faltan']];
+    if (modoDeuda === 'total') {
+      camposDeuda.push(['total-deuda', 'Valor total prestado'], ['interes-deuda', '¿Tiene interés?']);
+      if ($('interes-deuda').value === 'si') camposDeuda.push(['tasa-deuda', 'Interés mensual (%)']);
+    } else {
+      camposDeuda.push(['cuota-deuda', 'Valor de cada cuota']);
+    }
+    if (!revisarCampos(estado, camposDeuda)) return;
 
     if (!nombre) {
       mostrarEstado(estado, 'Escribe el nombre del préstamo o deuda.', true);
@@ -1578,6 +1600,7 @@
     const nombre = $('nombre-ahorro').value.trim().replace(/\s+/g, ' ');
     const meta = leerNumero('meta-ahorro');
     const estado = $('estado-ahorro');
+    if (!revisarCampos(estado, [['nombre-ahorro', 'Nombre de la meta'], ['meta-ahorro', 'Meta en pesos']])) return;
 
     if (!nombre) {
       mostrarEstado(estado, 'Escribe el nombre de la meta.', true);
@@ -1630,6 +1653,7 @@
     const icono = $('icono-categoria').value;
     const estado = $('estado-categoria');
     const etiquetaTipo = tipo === 'gasto' ? 'gastos' : 'ingresos';
+    if (!revisarCampos(estado, [['nueva-categoria', 'Nombre'], ['tipo-categoria', 'Es de'], ['icono-categoria', 'Ícono']])) return;
 
     if (!nombre) {
       mostrarEstado(estado, 'Escribe un nombre para la categoría.', true);
@@ -1701,9 +1725,9 @@
   // Crear una hoja nueva, vacía
   $('form-hoja').addEventListener('submit', (evento) => {
     evento.preventDefault();
-    const escrito = $('nueva-hoja').value.trim().replace(/\s+/g, ' ');
-    const nombre = escrito || `Resumen ${hojas.length + 1}`;
     const estado = $('estado-hoja');
+    if (!revisarCampos(estado, [['nueva-hoja', 'Nombre de la nueva hoja']])) return;
+    const nombre = $('nueva-hoja').value.trim().replace(/\s+/g, ' ');
 
     guardarHojaActiva();
     hojas.push({ id: 'h' + nuevoId(), nombre: nombre, foto: null, datos: datosNuevos() });
