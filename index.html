@@ -1,13 +1,14 @@
 <title>Calculadora de gastos</title>
-<meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos, con dos páginas. Inicio sirve para anotar movimientos, administrar cuentas, préstamos con el valor de cada cuota y metas de ahorro. Reportes muestra el resumen de ingresos, gastos y balance, el desglose por categoría y el historial de movimientos. Sirve como presupuesto mensual sencillo y como primer proyecto para aprender a programar.">
+<meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos, con tres páginas. Inicio sirve para anotar movimientos, administrar cuentas, préstamos con el valor de cada cuota y metas de ahorro. Reportes muestra el resumen de ingresos, gastos y balance, el desglose por categoría y el historial. Categorías permite crear categorías con un ícono para reconocerlas fácil. Sirve como presupuesto mensual sencillo y como primer proyecto para aprender a programar.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-  /* Diseño: una columna angosta con dos páginas.
-     Inicio: lo que se edita (cuentas, deudas, ahorro, anotar, categorías).
-     Reportes: lo que se consulta (resumen, desglose, historial). */
+  /* Diseño: una columna angosta con tres páginas.
+     Inicio: lo que se edita (cuentas, deudas, ahorro, anotar).
+     Reportes: lo que se consulta (resumen, desglose, historial).
+     Categorías: crear y cambiar categorías con su ícono. */
 
   /* ---------- COLORES Y LETRAS (todo el diseño sale de estas variables) ---------- */
   :root {
@@ -77,7 +78,6 @@
 
   .etiqueta { font-size: 0.8125rem; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
   .cuenta { color: var(--muted); font-size: 0.9375rem; }
-  .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .num { font-variant-numeric: tabular-nums; text-align: right; }
   .pct { color: var(--muted); min-width: 3ch; }
   .badge {
@@ -89,9 +89,17 @@
   .nota { background: var(--tint); border-radius: 8px; padding: 10px 12px; margin: 0; font-size: 0.9375rem; }
   .nota[hidden] { display: none; }
 
+  /* ---------- ÍCONOS DE CATEGORÍA ---------- */
+  .icono {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 1.05rem; line-height: 1; flex: none;
+  }
+  .icono.sm { width: 24px; height: 24px; font-size: 0.8rem; }
+
   /* ---------- PESTAÑAS ENTRE PÁGINAS ---------- */
   .pestanas {
-    display: flex; gap: 4px; padding: 4px;
+    display: flex; gap: 4px; padding: 4px; flex-wrap: wrap;
     border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
     width: max-content; max-width: 100%;
   }
@@ -126,7 +134,7 @@
   .barra { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--line); margin-bottom: 12px; }
   .barra span { display: block; min-width: 2px; transition: flex-grow 0.3s; }
   .leyenda { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .leyenda li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 0.9375rem; }
+  .leyenda li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 0.9375rem; }
   .leyenda li.vacio-leyenda { display: block; color: var(--muted); }
 
   /* ---------- FORMULARIOS ---------- */
@@ -147,7 +155,7 @@
   }
   .agregar-cat, .agregar-cuenta, .agregar-deuda, .agregar-ahorro { display: grid; grid-template-columns: 1fr; gap: 12px; }
   @media (min-width: 600px) {
-    .agregar-cat { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; }
+    .agregar-cat { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.3fr) auto; align-items: end; }
     .agregar-cuenta { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; }
     .agregar-deuda { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) auto; align-items: end; }
     .agregar-ahorro { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) auto; align-items: end; }
@@ -191,10 +199,11 @@
     padding: 10px 0;
     border-bottom: 1px solid var(--line);
   }
-  .cat-item { grid-template-columns: 10px minmax(0, 1fr) auto; }
+  .cat-item { grid-template-columns: auto minmax(0, 1fr) auto; }
   .cuenta-item { grid-template-columns: minmax(0, 1fr) auto auto; padding: 12px 0; }
   .cat-item:last-child, .cuenta-item:last-child { border-bottom: 0; }
   .fija { font-size: 0.8125rem; color: var(--muted); padding: 6px 8px; }
+  .cambiar-icono { height: 36px; width: auto; max-width: 11rem; font-size: 0.9375rem; }
 
   .item { display: grid; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); }
   .item:last-child { border-bottom: 0; }
@@ -222,7 +231,7 @@
   .gastos { list-style: none; margin: 0; padding: 0; }
   .gasto {
     display: grid;
-    grid-template-columns: 10px minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     gap: 12px;
     align-items: center;
     padding: 12px 0;
@@ -247,6 +256,7 @@
   <nav class="pestanas" aria-label="Páginas">
     <a href="#inicio" data-destino="inicio">Inicio</a>
     <a href="#reportes" data-destino="reportes">Reportes</a>
+    <a href="#categorias" data-destino="categorias">Categorías</a>
   </nav>
 
   <!-- ===================== PÁGINA: INICIO (lo que se edita) ===================== -->
@@ -377,37 +387,6 @@
         <p class="estado error" id="error" role="alert"></p>
       </form>
     </section>
-
-    <!-- MIS CATEGORÍAS -->
-    <section class="card">
-      <h2>Mis categorías</h2>
-      <p class="sub">Crea las categorías que necesites para gastos e ingresos. Las de «Otros» siempre quedan.</p>
-      <form id="form-categoria" class="agregar-cat" novalidate>
-        <div class="campo">
-          <label for="nueva-categoria">Nombre de la categoría</label>
-          <input id="nueva-categoria" type="text" maxlength="30" placeholder="Ej: Gimnasio" autocomplete="off">
-        </div>
-        <div class="campo">
-          <label for="tipo-categoria">Es de</label>
-          <select id="tipo-categoria">
-            <option value="gasto">Gastos</option>
-            <option value="ingreso">Ingresos</option>
-          </select>
-        </div>
-        <button class="principal" type="submit">Crear categoría</button>
-      </form>
-      <p class="estado" id="estado-categoria" role="status"></p>
-      <div class="dos" id="listas-categorias">
-        <div>
-          <h3>Categorías de gastos</h3>
-          <ul class="lista-cat" id="lista-cat-gasto"></ul>
-        </div>
-        <div>
-          <h3>Categorías de ingresos</h3>
-          <ul class="lista-cat" id="lista-cat-ingreso"></ul>
-        </div>
-      </div>
-    </section>
   </div>
 
   <!-- ===================== PÁGINA: REPORTES (lo que se consulta) ===================== -->
@@ -460,6 +439,51 @@
       <ul class="gastos" id="lista"></ul>
     </section>
   </div>
+
+  <!-- ===================== PÁGINA: CATEGORÍAS (aquí se hacen los cambios) ===================== -->
+  <div class="vista" data-vista="categorias" hidden>
+
+    <!-- CREAR CATEGORÍA -->
+    <section class="card">
+      <h2>Crear una categoría</h2>
+      <p class="sub">Elige un nombre y un ícono que te ayude a reconocerla de un vistazo.</p>
+      <form id="form-categoria" class="agregar-cat" novalidate>
+        <div class="campo">
+          <label for="nueva-categoria">Nombre</label>
+          <input id="nueva-categoria" type="text" maxlength="30" placeholder="Ej: Gimnasio" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="tipo-categoria">Es de</label>
+          <select id="tipo-categoria">
+            <option value="gasto">Gastos</option>
+            <option value="ingreso">Ingresos</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="icono-categoria">Ícono</label>
+          <select id="icono-categoria"></select>
+        </div>
+        <button class="principal" type="submit">Crear</button>
+      </form>
+      <p class="estado" id="estado-categoria" role="status"></p>
+    </section>
+
+    <!-- MIS CATEGORÍAS: cambiar el ícono o quitar una -->
+    <section class="card">
+      <h2>Mis categorías</h2>
+      <p class="sub">Cambia el ícono de cualquier categoría con su menú. Las de «Otros» siempre quedan.</p>
+      <div class="dos" id="listas-categorias">
+        <div>
+          <h3>Categorías de gastos</h3>
+          <ul class="lista-cat" id="lista-cat-gasto"></ul>
+        </div>
+        <div>
+          <h3>Categorías de ingresos</h3>
+          <ul class="lista-cat" id="lista-cat-ingreso"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
 </div>
 
 <script>
@@ -473,18 +497,43 @@
   const PALETA = ['#3D5A80', '#7D9CC0', '#5B6B7C', '#A08B67', '#6E5A8C',
                   '#4B8F8A', '#2F7A4F', '#8C5E58', '#B0744F', '#9AA3AD'];
 
+  // Íconos que puedes elegir para cada categoría
+  const ICONOS = [
+    { emoji: '🛒', nombre: 'Compras' },
+    { emoji: '🍽️', nombre: 'Comida' },
+    { emoji: '🚌', nombre: 'Transporte' },
+    { emoji: '🏠', nombre: 'Hogar' },
+    { emoji: '💡', nombre: 'Servicios' },
+    { emoji: '🎉', nombre: 'Diversión' },
+    { emoji: '💊', nombre: 'Salud' },
+    { emoji: '🎓', nombre: 'Estudio' },
+    { emoji: '👕', nombre: 'Ropa' },
+    { emoji: '📱', nombre: 'Tecnología' },
+    { emoji: '🎁', nombre: 'Regalos' },
+    { emoji: '🐾', nombre: 'Mascotas' },
+    { emoji: '✈️', nombre: 'Viajes' },
+    { emoji: '💳', nombre: 'Deudas' },
+    { emoji: '🐷', nombre: 'Ahorro' },
+    { emoji: '💼', nombre: 'Trabajo' },
+    { emoji: '💰', nombre: 'Dinero' },
+    { emoji: '🏦', nombre: 'Banco' },
+    { emoji: '📦', nombre: 'Otros' },
+    { emoji: '🏷️', nombre: 'Etiqueta' }
+  ];
+  const ICONO_POR_DEFECTO = '🏷️';
+
   // Categorías con las que empieza la página.
   // "fija: true" significa que no se puede quitar (son el cajón de respaldo).
   const CATEGORIAS_INICIALES = [
-    { id: 'mercado',       nombre: 'Mercado',           tipo: 'gasto',   color: '#3D5A80' },
-    { id: 'comida',        nombre: 'Comida fuera',      tipo: 'gasto',   color: '#7D9CC0' },
-    { id: 'transporte',    nombre: 'Transporte',        tipo: 'gasto',   color: '#5B6B7C' },
-    { id: 'hogar',         nombre: 'Hogar y servicios', tipo: 'gasto',   color: '#A08B67' },
-    { id: 'ocio',          nombre: 'Ocio',              tipo: 'gasto',   color: '#6E5A8C' },
-    { id: 'otros',         nombre: 'Otros',             tipo: 'gasto',   color: '#9AA3AD', fija: true },
-    { id: 'salario',       nombre: 'Salario',           tipo: 'ingreso', color: '#2F7A4F' },
-    { id: 'extra',         nombre: 'Ingresos extra',    tipo: 'ingreso', color: '#4B8F8A' },
-    { id: 'otros-ingreso', nombre: 'Otros ingresos',    tipo: 'ingreso', color: '#9AA3AD', fija: true }
+    { id: 'mercado',       nombre: 'Mercado',           tipo: 'gasto',   color: '#3D5A80', icono: '🛒' },
+    { id: 'comida',        nombre: 'Comida fuera',      tipo: 'gasto',   color: '#7D9CC0', icono: '🍽️' },
+    { id: 'transporte',    nombre: 'Transporte',        tipo: 'gasto',   color: '#5B6B7C', icono: '🚌' },
+    { id: 'hogar',         nombre: 'Hogar y servicios', tipo: 'gasto',   color: '#A08B67', icono: '🏠' },
+    { id: 'ocio',          nombre: 'Ocio',              tipo: 'gasto',   color: '#6E5A8C', icono: '🎉' },
+    { id: 'otros',         nombre: 'Otros',             tipo: 'gasto',   color: '#9AA3AD', icono: '📦', fija: true },
+    { id: 'salario',       nombre: 'Salario',           tipo: 'ingreso', color: '#2F7A4F', icono: '💼' },
+    { id: 'extra',         nombre: 'Ingresos extra',    tipo: 'ingreso', color: '#4B8F8A', icono: '💰' },
+    { id: 'otros-ingreso', nombre: 'Otros ingresos',    tipo: 'ingreso', color: '#9AA3AD', icono: '📦', fija: true }
   ];
 
   // Cuentas con las que empieza la página. "medio" dice si el dinero es en efectivo o digital.
@@ -544,7 +593,7 @@
   }
 
   // Carga las categorías guardadas, o las iniciales si es la primera vez.
-  // Siempre se asegura de que las categorías fijas existan.
+  // Siempre se asegura de que las categorías fijas existan y de que tengan ícono.
   function cargarCategorias() {
     const guardadas = leer(CLAVE_CATEGORIAS);
     const lista = Array.isArray(guardadas) && guardadas.length
@@ -553,7 +602,11 @@
     CATEGORIAS_INICIALES.filter((c) => c.fija).forEach((fija) => {
       if (!lista.some((c) => c.id === fija.id)) lista.push({ ...fija });
     });
-    return lista;
+    return lista.map((c) => {
+      if (c.icono) return c;
+      const original = CATEGORIAS_INICIALES.find((x) => x.id === c.id);
+      return { ...c, icono: original ? original.icono : (c.tipo === 'ingreso' ? '💰' : ICONO_POR_DEFECTO) };
+    });
   }
 
   // Carga las cuentas guardadas, o las iniciales. Siempre queda al menos una.
@@ -631,6 +684,13 @@
     const c = categoriaPorId(id);
     return c ? c.color : '#9AA3AD';
   }
+  // Ícono de una categoría dentro de un círculo de su color suave
+  function iconoHtml(id, clase) {
+    const c = categoriaPorId(id);
+    const icono = c ? c.icono : ICONO_POR_DEFECTO;
+    const color = c ? c.color : '#9AA3AD';
+    return `<span class="icono ${clase || ''}" style="background:${color}26" aria-hidden="true">${icono}</span>`;
+  }
   function categoriasDe(tipo) {
     return categorias.filter((c) => c.tipo === tipo);
   }
@@ -642,6 +702,12 @@
   function colorLibre() {
     const usados = categorias.map((c) => c.color);
     return PALETA.find((c) => !usados.includes(c)) || PALETA[categorias.length % PALETA.length];
+  }
+  // Opciones del menú de íconos, con el ícono elegido seleccionado
+  function opcionesIconos(seleccionado) {
+    return ICONOS
+      .map((i) => `<option value="${i.emoji}" ${i.emoji === seleccionado ? 'selected' : ''}>${i.emoji} ${i.nombre}</option>`)
+      .join('');
   }
 
   function cuentaPorId(id) {
@@ -697,10 +763,13 @@
   }
 
   // =====================================================
-  // 4. PÁGINAS: muestra Inicio o Reportes según el enlace (#inicio o #reportes)
+  // 4. PÁGINAS: muestra Inicio, Reportes o Categorías según el enlace
   // =====================================================
+  const PAGINAS = ['inicio', 'reportes', 'categorias'];
+
   function mostrarPagina() {
-    const destino = location.hash === '#reportes' ? 'reportes' : 'inicio';
+    const pedida = location.hash.slice(1);
+    const destino = PAGINAS.includes(pedida) ? pedida : 'inicio';
     document.querySelectorAll('[data-vista]').forEach((vista) => {
       vista.hidden = vista.dataset.vista !== destino;
     });
@@ -856,7 +925,7 @@
       ? `<li class="vacio-leyenda">Todavía no hay ${tipo === 'gasto' ? 'gastos' : 'ingresos'}</li>`
       : filas.map((c) => `
           <li>
-            <span class="punto" style="background:${c.color}"></span>
+            ${iconoHtml(c.id, 'sm')}
             <span>${escapar(c.nombre)}</span>
             <span class="num">${dinero(c.suma)}</span>
             <span class="num pct">${porcentaje(c.suma, total)}%</span>
@@ -874,7 +943,7 @@
       const esIngreso = m.tipo === 'ingreso';
       return `
         <li class="gasto">
-          <span class="punto" style="background:${colorCategoria(m.cat)}"></span>
+          ${iconoHtml(m.cat)}
           <div>
             <div class="desc">${escapar(m.desc)}</div>
             <div class="meta">${NOMBRE_TIPO[m.tipo]} · ${escapar(nombreCategoria(m.cat))} · ${fechaCorta(m.fecha)}</div>
@@ -886,21 +955,25 @@
     }).join('');
   }
 
+  // Lista de categorías en la página Categorías: ícono, menú para cambiarlo y botón para quitar
   function dibujarCategorias() {
     [['gasto', 'lista-cat-gasto'], ['ingreso', 'lista-cat-ingreso']].forEach(([tipo, idLista]) => {
       $(idLista).innerHTML = categoriasDe(tipo).map((c) => {
         const usos = movimientos.filter((m) => m.cat === c.id).length;
-        const accion = c.fija
+        const quitar = c.fija
           ? '<span class="fija">Fija</span>'
           : `<button class="texto-boton" type="button" data-cat-quitar="${escapar(c.id)}" aria-label="Quitar la categoría ${escapar(c.nombre)}">Quitar</button>`;
         return `
           <li class="cat-item">
-            <span class="punto" style="background:${c.color}"></span>
+            ${iconoHtml(c.id)}
             <div>
               <div class="desc">${escapar(c.nombre)}</div>
               <div class="meta">${usos} ${usos === 1 ? 'movimiento' : 'movimientos'}</div>
             </div>
-            ${accion}
+            <div class="acciones">
+              <select class="cambiar-icono" data-cambiar-icono="${escapar(c.id)}" aria-label="Cambiar el ícono de ${escapar(c.nombre)}">${opcionesIconos(c.icono)}</select>
+              ${quitar}
+            </div>
           </li>`;
       }).join('');
     });
@@ -912,7 +985,7 @@
     const anterior = select.value;
     const lista = categoriasDe(tipoActual);
     select.innerHTML = lista
-      .map((c) => `<option value="${escapar(c.id)}">${escapar(c.nombre)}</option>`)
+      .map((c) => `<option value="${escapar(c.id)}">${c.icono} ${escapar(c.nombre)}</option>`)
       .join('');
     if (lista.some((c) => c.id === anterior)) select.value = anterior;
   }
@@ -1182,11 +1255,12 @@
     }
   });
 
-  // Crear una categoría nueva
+  // Crear una categoría nueva, con su ícono
   $('form-categoria').addEventListener('submit', (evento) => {
     evento.preventDefault();
     const nombre = $('nueva-categoria').value.trim().replace(/\s+/g, ' ');
     const tipo = $('tipo-categoria').value;
+    const icono = $('icono-categoria').value;
     const estado = $('estado-categoria');
     const etiquetaTipo = tipo === 'gasto' ? 'gastos' : 'ingresos';
 
@@ -1200,10 +1274,22 @@
       return;
     }
 
-    categorias.push({ id: 'c' + nuevoId(), nombre: nombre, tipo: tipo, color: colorLibre() });
+    categorias.push({ id: 'c' + nuevoId(), nombre: nombre, tipo: tipo, color: colorLibre(), icono: icono });
     guardarTodo();
     $('nueva-categoria').value = '';
     mostrarEstado(estado, `Creaste la categoría «${nombre}».`, false);
+    dibujar();
+  });
+
+  // Cambiar el ícono de una categoría desde su menú
+  $('listas-categorias').addEventListener('change', (evento) => {
+    const menu = evento.target.closest('[data-cambiar-icono]');
+    if (!menu) return;
+    const cat = categoriaPorId(menu.dataset.cambiarIcono);
+    if (!cat) return;
+    cat.icono = menu.value;
+    guardarTodo();
+    mostrarEstado($('estado-categoria'), `Cambiaste el ícono de «${cat.nombre}».`, false);
     dibujar();
   });
 
@@ -1255,6 +1341,9 @@
   // Quitar las categorías de prueba que ya no existen, si no tienen movimientos
   categorias = categorias.filter((c) => !['deudas', 'ahorro'].includes(c.id) || movimientos.some((m) => m.cat === c.id));
   movimientos.forEach((m) => { if (!categoriaPorId(m.cat)) m.cat = cajonDeRespaldo(m.tipo); });
+
+  // Menú de íconos para crear categorías
+  $('icono-categoria').innerHTML = opcionesIconos(ICONO_POR_DEFECTO);
 
   dibujar();
   mostrarPagina();
