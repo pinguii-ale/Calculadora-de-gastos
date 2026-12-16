@@ -256,6 +256,8 @@
   .estado { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 0.9375rem; }
   .estado.error { color: var(--danger); }
   .aviso-campo { margin: 0; font-size: 0.8125rem; color: var(--danger); }
+  .proximo-pago { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--tint); }
+  .proximo-pago .meta { margin: 0; }
   input.falta, select.falta { border-color: var(--danger); }
   .previa { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 0.9375rem; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -448,6 +450,7 @@
           <strong id="cuotas-mes">$ 0</strong>
         </div>
       </div>
+      <div class="proximo-pago" id="proximo-pago" aria-live="polite"></div>
       <ul class="lista-cat" id="lista-deudas"></ul>
       <p class="nota" id="nota-deudas-ejemplo" hidden>Este préstamo es un ejemplo. Puedes quitarlo cuando quieras.</p>
       <form id="form-deuda" class="agregar-deuda" novalidate>
@@ -470,6 +473,10 @@
         <div class="campo">
           <label for="cuotas-deuda" id="etiqueta-cuotas">Número de cuotas</label>
           <input id="cuotas-deuda" type="text" inputmode="numeric" placeholder="Ej: 12" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="dia-deuda">Día de pago de cada mes</label>
+          <input id="dia-deuda" type="text" inputmode="numeric" placeholder="Ej: 15" autocomplete="off">
         </div>
         <div class="campo" id="campo-interes">
           <label for="interes-deuda">¿Tiene interés?</label>
@@ -843,7 +850,7 @@
   }
   function deudasDeEjemplo() {
     return [
-      { id: 'd' + nuevoId(), nombre: 'Préstamo para el computador', total: 1200000, cuotas: 12, pagadas: 3, ejemplo: true }
+      { id: 'd' + nuevoId(), nombre: 'Préstamo para el computador', total: 1200000, cuotas: 12, pagadas: 3, dia: 20, ejemplo: true }
     ];
   }
   function ahorrosDeEjemplo() {
@@ -1146,6 +1153,7 @@
 
     dibujarCuentas();
     dibujarDeudas();
+    dibujarProximoPago();
     dibujarAhorros();
 
     // Desglose por categoría para gastos y para ingresos
@@ -1223,6 +1231,7 @@
               <div class="meta">Total ${dinero(d.total)} · ${d.cuotas} cuotas de ${dinero(valorCuota(d))}</div>
               ${d.tasa > 0 ? `<div class="meta">Interés ${String(d.tasa).replace('.', ',')}% mensual · intereses ${dinero(d.total - d.capital)}</div>` : ''}
               <div class="meta">Faltan ${d.cuotas - d.pagadas} de ${d.cuotas} cuotas</div>
+              <div class="meta">${d.dia ? `Día de pago: el ${d.dia} de cada mes` : 'Día de pago no definido'}</div>
             </div>
             <span class="valor">${dinero(saldoDeuda(d))}</span>
           </div>
@@ -1235,6 +1244,41 @@
     }).join('');
   }
 
+  // Próximo pago: la cuota más cercana entre los préstamos activos que tienen día de pago
+  function proximoPagoDe(deuda) {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    const fechaEn = (anio, mes) => new Date(anio, mes, Math.min(deuda.dia, new Date(anio, mes + 1, 0).getDate()));
+    let fecha = fechaEn(hoy.getFullYear(), hoy.getMonth());
+    if (fecha < hoy) fecha = fechaEn(hoy.getFullYear(), hoy.getMonth() + 1);
+    return fecha;
+  }
+  function dibujarProximoPago() {
+    const caja = $('proximo-pago');
+    const activas = deudas
+      .filter((d) => !estaPagada(d) && d.dia)
+      .map((d) => ({ deuda: d, fecha: proximoPagoDe(d) }))
+      .sort((a, b) => a.fecha - b.fecha);
+    if (activas.length === 0) {
+      caja.innerHTML = '<p class="meta">No tienes cuotas próximas. Cuando registres un préstamo con día de pago, aparecerá aquí.</p>';
+      return;
+    }
+    const { deuda, fecha } = activas[0];
+    const faltan = deuda.cuotas - deuda.pagadas;
+    const fechaTexto = fecha.toLocaleDateString(IDIOMA, { weekday: 'long', day: 'numeric', month: 'long' });
+    caja.innerHTML = `
+      <div class="etiqueta">Próximo pago</div>
+      <div class="fila">
+        <div>
+          <div class="desc">${escapar(deuda.nombre)}</div>
+          <div class="meta">${fechaTexto} · faltan ${faltan} ${faltan === 1 ? 'cuota' : 'cuotas'}</div>
+        </div>
+        <span class="valor">${dinero(valorCuota(deuda))}</span>
+      </div>
+      <div class="acciones">
+        <button class="secundario" type="button" data-pagar-cuota="${escapar(deuda.id)}">Agregar esta cuota como pagada</button>
+      </div>`;
+  }
   function dibujarAhorros() {
     const totalAhorrado = ahorros.reduce((suma, a) => suma + a.ahorrado, 0);
     $('total-ahorrado').textContent = dinero(totalAhorrado);
@@ -1555,7 +1599,7 @@
     const nombre = $('nombre-deuda').value.trim().replace(/\s+/g, ' ');
     const cuotas = leerNumero('cuotas-deuda');
     const estado = $('estado-deuda');
-    const camposDeuda = [['nombre-deuda', 'Nombre del préstamo o deuda'], ['cuotas-deuda', modoDeuda === 'total' ? 'Número de cuotas' : 'Cuotas que faltan']];
+    const camposDeuda = [['nombre-deuda', 'Nombre del préstamo o deuda'], ['cuotas-deuda', modoDeuda === 'total' ? 'Número de cuotas' : 'Cuotas que faltan'], ['dia-deuda', 'Día de pago de cada mes']];
     if (modoDeuda === 'total') {
       camposDeuda.push(['total-deuda', 'Valor total prestado'], ['interes-deuda', '¿Tiene interés?']);
       if ($('interes-deuda').value === 'si') camposDeuda.push(['tasa-deuda', 'Interés mensual (%)']);
@@ -1572,6 +1616,13 @@
     if (cuotas < 1 || cuotas > 360) {
       mostrarEstado(estado, 'El número de cuotas debe estar entre 1 y 360.', true);
       $('cuotas-deuda').focus();
+      return;
+    }
+
+    const dia = leerNumero('dia-deuda');
+    if (dia < 1 || dia > 31) {
+      mostrarEstado(estado, 'El día de pago debe estar entre 1 y 31.', true);
+      $('dia-deuda').focus();
       return;
     }
 
@@ -1604,16 +1655,29 @@
       total = capital;
     }
 
-    deudas.push({ id: 'd' + nuevoId(), nombre: nombre, total: total, capital: capital, cuota: cuota, cuotas: cuotas, pagadas: 0, tasa: tasa });
+    deudas.push({ id: 'd' + nuevoId(), nombre: nombre, total: total, capital: capital, cuota: cuota, cuotas: cuotas, pagadas: 0, tasa: tasa, dia: dia });
     guardarTodo();
     $('nombre-deuda').value = '';
     $('total-deuda').value = '';
     $('cuota-deuda').value = '';
     $('cuotas-deuda').value = '';
     $('tasa-deuda').value = '';
+    $('dia-deuda').value = '';
     $('interes-deuda').value = 'no';
     pintarFormDeuda();
     mostrarEstado(estado, `Registraste «${nombre}»: ${cuotas} cuotas de ${dinero(cuota)}.`, false);
+    dibujar();
+  });
+
+  // Agregar como pagada la cuota del próximo pago (opcional)
+  $('proximo-pago').addEventListener('click', (evento) => {
+    const boton = evento.target.closest('[data-pagar-cuota]');
+    if (!boton) return;
+    const deuda = deudas.find((d) => d.id === boton.dataset.pagarCuota);
+    if (!deuda || estaPagada(deuda)) return;
+    deuda.pagadas += 1;
+    guardarTodo();
+    mostrarEstado($('estado-deuda'), `Agregaste una cuota de «${deuda.nombre}». Te quedan ${deuda.cuotas - deuda.pagadas}.`, false);
     dibujar();
   });
 
