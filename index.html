@@ -1,12 +1,13 @@
 <title>Calculadora de gastos</title>
-<meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos. Se registran movimientos con descripción, valor, categoría y cuenta. Cada cuenta es en efectivo o digital y muestra su saldo. Incluye préstamos y deudas con el valor de cada cuota y las cuotas pagadas, y metas de ahorro con lo ahorrado hasta ahora. Sirve como presupuesto mensual sencillo y como primer proyecto para aprender a programar.">
+<meta name="claude:search" content="Calculadora de gastos e ingresos personales en pesos, con dos páginas. Inicio sirve para anotar movimientos, administrar cuentas, préstamos con el valor de cada cuota y metas de ahorro. Reportes muestra el resumen de ingresos, gastos y balance, el desglose por categoría y el historial de movimientos. Sirve como presupuesto mensual sencillo y como primer proyecto para aprender a programar.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
 <style>
-  /* Diseño: una columna angosta. Primero el resumen, luego cuentas, deudas y ahorro,
-     el desglose, el formulario para anotar, las categorías y al final la lista. */
+  /* Diseño: una columna angosta con dos páginas.
+     Inicio: lo que se edita (cuentas, deudas, ahorro, anotar, categorías).
+     Reportes: lo que se consulta (resumen, desglose, historial). */
 
   /* ---------- COLORES Y LETRAS (todo el diseño sale de estas variables) ---------- */
   :root {
@@ -51,6 +52,8 @@
     padding-block: 28px 56px;
   }
   .wrap { max-width: 720px; margin: 0 auto; display: grid; gap: 20px; }
+  .vista { display: grid; gap: 20px; }
+  .vista[hidden] { display: none; }
   h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
   h1 { font-size: 1.75rem; line-height: 1.15; }
   h2 { font-size: 1.05rem; }
@@ -85,6 +88,19 @@
   }
   .nota { background: var(--tint); border-radius: 8px; padding: 10px 12px; margin: 0; font-size: 0.9375rem; }
   .nota[hidden] { display: none; }
+
+  /* ---------- PESTAÑAS ENTRE PÁGINAS ---------- */
+  .pestanas {
+    display: flex; gap: 4px; padding: 4px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+    width: max-content; max-width: 100%;
+  }
+  .pestanas a {
+    padding: 8px 18px; border-radius: 999px;
+    color: var(--muted); text-decoration: none; font-weight: 500;
+  }
+  .pestanas a:hover { color: var(--ink); }
+  .pestanas a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
 
   /* ---------- RESUMEN ---------- */
   .resumen, .resumen-medio { display: grid; gap: 16px; }
@@ -199,7 +215,7 @@
     background: transparent; color: var(--accent); font-weight: 600;
   }
 
-  /* ---------- LISTA DE MOVIMIENTOS ---------- */
+  /* ---------- HISTORIAL DE MOVIMIENTOS ---------- */
   .encabezado-lista { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
   .confirmar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 0.875rem; }
 
@@ -225,211 +241,225 @@
 <div class="wrap">
   <header>
     <h1>Calculadora de gastos</h1>
-    <p class="sub">Anota gastos e ingresos por cuenta, controla tus deudas y lleva tus ahorros.</p>
+    <p class="sub">Anota gastos e ingresos, controla tus deudas y lleva tus ahorros.</p>
   </header>
 
-  <!-- RESUMEN: se recalcula cada vez que agregas, quitas o cambias algo -->
-  <section class="card" aria-live="polite">
-    <div class="resumen">
-      <div class="cifra ingresos">
-        <div class="etiqueta">Ingresos</div>
-        <strong id="total-ingresos">$ 0</strong>
-      </div>
-      <div class="cifra gastos">
-        <div class="etiqueta">Gastos</div>
-        <strong id="total-gastos">$ 0</strong>
-      </div>
-      <div class="cifra">
-        <div class="etiqueta">Balance</div>
-        <strong id="balance">$ 0</strong>
-      </div>
-    </div>
-    <div class="cuenta" id="conteo"></div>
-  </section>
+  <nav class="pestanas" aria-label="Páginas">
+    <a href="#inicio" data-destino="inicio">Inicio</a>
+    <a href="#reportes" data-destino="reportes">Reportes</a>
+  </nav>
 
-  <!-- MIS CUENTAS: cada una es en efectivo o digital, y tiene su propio saldo -->
-  <section class="card">
-    <h2>Mis cuentas</h2>
-    <p class="sub">El saldo de cada cuenta es su saldo inicial, más lo que entra, menos lo que sale.</p>
-    <div class="resumen-medio">
-      <div class="cifra">
-        <div class="etiqueta">Dinero en efectivo</div>
-        <strong id="total-efectivo">$ 0</strong>
-      </div>
-      <div class="cifra">
-        <div class="etiqueta">Dinero digital</div>
-        <strong id="total-digital">$ 0</strong>
-      </div>
-    </div>
-    <ul class="lista-cat" id="lista-cuentas"></ul>
-    <form id="form-cuenta" class="agregar-cuenta" novalidate>
-      <div class="campo">
-        <label for="nombre-cuenta">Nombre de la cuenta</label>
-        <input id="nombre-cuenta" type="text" maxlength="30" placeholder="Ej: Cuenta de ahorros" autocomplete="off">
-      </div>
-      <div class="campo">
-        <label for="medio-cuenta">Tipo de dinero</label>
-        <select id="medio-cuenta">
-          <option value="efectivo">Efectivo</option>
-          <option value="digital">Digital</option>
-        </select>
-      </div>
-      <div class="campo">
-        <label for="saldo-cuenta">Saldo inicial (opcional)</label>
-        <input id="saldo-cuenta" type="text" inputmode="numeric" placeholder="Ej: 150000" autocomplete="off">
-      </div>
-      <button class="principal" type="submit">Crear cuenta</button>
-    </form>
-    <p class="estado" id="estado-cuenta" role="status"></p>
-  </section>
+  <!-- ===================== PÁGINA: INICIO (lo que se edita) ===================== -->
+  <div class="vista" data-vista="inicio">
 
-  <!-- PRÉSTAMOS Y DEUDAS: el valor de cada cuota y las cuotas pagadas -->
-  <section class="card">
-    <h2>Préstamos y deudas</h2>
-    <p class="sub">Indica el valor total y en cuántas cuotas lo pagas. La página calcula cuánto vale cada cuota.</p>
-    <div class="resumen-medio">
-      <div class="cifra">
-        <div class="etiqueta">Saldo pendiente total</div>
-        <strong id="saldo-deudas">$ 0</strong>
+    <!-- MIS CUENTAS -->
+    <section class="card">
+      <h2>Mis cuentas</h2>
+      <p class="sub">El saldo de cada cuenta es su saldo inicial, más lo que entra, menos lo que sale.</p>
+      <div class="resumen-medio">
+        <div class="cifra">
+          <div class="etiqueta">Dinero en efectivo</div>
+          <strong id="total-efectivo">$ 0</strong>
+        </div>
+        <div class="cifra">
+          <div class="etiqueta">Dinero digital</div>
+          <strong id="total-digital">$ 0</strong>
+        </div>
       </div>
-      <div class="cifra">
-        <div class="etiqueta">Cuotas al mes (activas)</div>
-        <strong id="cuotas-mes">$ 0</strong>
-      </div>
-    </div>
-    <ul class="lista-cat" id="lista-deudas"></ul>
-    <p class="nota" id="nota-deudas-ejemplo" hidden>Este préstamo es un ejemplo. Puedes quitarlo cuando quieras.</p>
-    <form id="form-deuda" class="agregar-deuda" novalidate>
-      <div class="campo">
-        <label for="nombre-deuda">Nombre del préstamo o deuda</label>
-        <input id="nombre-deuda" type="text" maxlength="40" placeholder="Ej: Préstamo del carro" autocomplete="off">
-      </div>
-      <div class="campo">
-        <label for="total-deuda">Valor total</label>
-        <input id="total-deuda" type="text" inputmode="numeric" placeholder="Ej: 1200000" autocomplete="off">
-      </div>
-      <div class="campo">
-        <label for="cuotas-deuda">Número de cuotas</label>
-        <input id="cuotas-deuda" type="text" inputmode="numeric" placeholder="Ej: 12" autocomplete="off">
-      </div>
-      <button class="principal" type="submit">Agregar deuda</button>
-    </form>
-    <p class="previa" id="previa-deuda" aria-live="polite"></p>
-    <p class="estado" id="estado-deuda" role="status"></p>
-  </section>
-
-  <!-- AHORRO: metas y lo que llevas ahorrado -->
-  <section class="card">
-    <h2>Ahorro</h2>
-    <p class="sub">Crea una meta y agrega lo que vas ahorrando. Cada vez que ahorres algo, súmalo aquí.</p>
-    <div>
-      <div class="etiqueta">Total ahorrado</div>
-      <strong class="valor" id="total-ahorrado" style="font-size: clamp(1.6rem, 6vw, 2.2rem); display: block;">$ 0</strong>
-    </div>
-    <ul class="lista-cat" id="lista-ahorros"></ul>
-    <p class="nota" id="nota-ahorro-ejemplo" hidden>Estas metas son ejemplos. Puedes quitarlas cuando quieras.</p>
-    <form id="form-ahorro" class="agregar-ahorro" novalidate>
-      <div class="campo">
-        <label for="nombre-ahorro">Nombre de la meta</label>
-        <input id="nombre-ahorro" type="text" maxlength="40" placeholder="Ej: Viaje a la playa" autocomplete="off">
-      </div>
-      <div class="campo">
-        <label for="meta-ahorro">Meta en pesos (opcional)</label>
-        <input id="meta-ahorro" type="text" inputmode="numeric" placeholder="Ej: 1500000" autocomplete="off">
-      </div>
-      <button class="principal" type="submit">Crear meta</button>
-    </form>
-    <p class="estado" id="estado-ahorro" role="status"></p>
-  </section>
-
-  <!-- DESGLOSE POR CATEGORÍA -->
-  <section class="card">
-    <h2>Desglose por categoría</h2>
-    <div class="dos">
-      <div>
-        <h3>Gastos</h3>
-        <div class="barra" id="barra-gastos" role="img" aria-label="Reparto de gastos por categoría"></div>
-        <ul class="leyenda" id="leyenda-gastos"></ul>
-      </div>
-      <div>
-        <h3>Ingresos</h3>
-        <div class="barra" id="barra-ingresos" role="img" aria-label="Reparto de ingresos por categoría"></div>
-        <ul class="leyenda" id="leyenda-ingresos"></ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- FORMULARIO PARA ANOTAR UN MOVIMIENTO -->
-  <section class="card">
-    <h2>Anotar un movimiento</h2>
-    <div class="segmentos" id="segmentos" role="group" aria-label="Tipo de movimiento">
-      <button class="segmento" type="button" data-tipo="gasto" aria-pressed="true">Gasto</button>
-      <button class="segmento" type="button" data-tipo="ingreso" aria-pressed="false">Ingreso</button>
-    </div>
-    <form id="formulario" novalidate>
-      <div class="campos">
+      <ul class="lista-cat" id="lista-cuentas"></ul>
+      <form id="form-cuenta" class="agregar-cuenta" novalidate>
         <div class="campo">
-          <label for="descripcion">Descripción</label>
-          <input id="descripcion" type="text" maxlength="80" placeholder="Ej: Almuerzo corrientazo" autocomplete="off">
+          <label for="nombre-cuenta">Nombre de la cuenta</label>
+          <input id="nombre-cuenta" type="text" maxlength="30" placeholder="Ej: Cuenta de ahorros" autocomplete="off">
         </div>
         <div class="campo">
-          <label for="valor">Valor en pesos</label>
-          <input id="valor" type="text" inputmode="numeric" placeholder="Ej: 16000" autocomplete="off">
+          <label for="medio-cuenta">Tipo de dinero</label>
+          <select id="medio-cuenta">
+            <option value="efectivo">Efectivo</option>
+            <option value="digital">Digital</option>
+          </select>
         </div>
         <div class="campo">
-          <label for="categoria">Categoría</label>
-          <select id="categoria"></select>
+          <label for="saldo-cuenta">Saldo inicial (opcional)</label>
+          <input id="saldo-cuenta" type="text" inputmode="numeric" placeholder="Ej: 150000" autocomplete="off">
+        </div>
+        <button class="principal" type="submit">Crear cuenta</button>
+      </form>
+      <p class="estado" id="estado-cuenta" role="status"></p>
+    </section>
+
+    <!-- PRÉSTAMOS Y DEUDAS -->
+    <section class="card">
+      <h2>Préstamos y deudas</h2>
+      <p class="sub">Indica el valor total y en cuántas cuotas lo pagas. La página calcula cuánto vale cada cuota.</p>
+      <div class="resumen-medio">
+        <div class="cifra">
+          <div class="etiqueta">Saldo pendiente total</div>
+          <strong id="saldo-deudas">$ 0</strong>
+        </div>
+        <div class="cifra">
+          <div class="etiqueta">Cuotas al mes (activas)</div>
+          <strong id="cuotas-mes">$ 0</strong>
+        </div>
+      </div>
+      <ul class="lista-cat" id="lista-deudas"></ul>
+      <p class="nota" id="nota-deudas-ejemplo" hidden>Este préstamo es un ejemplo. Puedes quitarlo cuando quieras.</p>
+      <form id="form-deuda" class="agregar-deuda" novalidate>
+        <div class="campo">
+          <label for="nombre-deuda">Nombre del préstamo o deuda</label>
+          <input id="nombre-deuda" type="text" maxlength="40" placeholder="Ej: Préstamo del carro" autocomplete="off">
         </div>
         <div class="campo">
-          <label for="cuenta-movimiento">Cuenta</label>
-          <select id="cuenta-movimiento"></select>
+          <label for="total-deuda">Valor total</label>
+          <input id="total-deuda" type="text" inputmode="numeric" placeholder="Ej: 1200000" autocomplete="off">
         </div>
-        <button class="principal" type="submit">Agregar</button>
-      </div>
-      <p class="estado error" id="error" role="alert"></p>
-    </form>
-  </section>
+        <div class="campo">
+          <label for="cuotas-deuda">Número de cuotas</label>
+          <input id="cuotas-deuda" type="text" inputmode="numeric" placeholder="Ej: 12" autocomplete="off">
+        </div>
+        <button class="principal" type="submit">Agregar deuda</button>
+      </form>
+      <p class="previa" id="previa-deuda" aria-live="polite"></p>
+      <p class="estado" id="estado-deuda" role="status"></p>
+    </section>
 
-  <!-- MIS CATEGORÍAS -->
-  <section class="card">
-    <h2>Mis categorías</h2>
-    <p class="sub">Crea las categorías que necesites para gastos e ingresos. Las de «Otros» siempre quedan.</p>
-    <form id="form-categoria" class="agregar-cat" novalidate>
-      <div class="campo">
-        <label for="nueva-categoria">Nombre de la categoría</label>
-        <input id="nueva-categoria" type="text" maxlength="30" placeholder="Ej: Gimnasio" autocomplete="off">
-      </div>
-      <div class="campo">
-        <label for="tipo-categoria">Es de</label>
-        <select id="tipo-categoria">
-          <option value="gasto">Gastos</option>
-          <option value="ingreso">Ingresos</option>
-        </select>
-      </div>
-      <button class="principal" type="submit">Crear categoría</button>
-    </form>
-    <p class="estado" id="estado-categoria" role="status"></p>
-    <div class="dos" id="listas-categorias">
+    <!-- AHORRO -->
+    <section class="card">
+      <h2>Ahorro</h2>
+      <p class="sub">Crea una meta y agrega lo que vas ahorrando. Cada vez que ahorres algo, súmalo aquí.</p>
       <div>
-        <h3>Categorías de gastos</h3>
-        <ul class="lista-cat" id="lista-cat-gasto"></ul>
+        <div class="etiqueta">Total ahorrado</div>
+        <strong class="valor" id="total-ahorrado" style="font-size: clamp(1.6rem, 6vw, 2.2rem); display: block;">$ 0</strong>
       </div>
-      <div>
-        <h3>Categorías de ingresos</h3>
-        <ul class="lista-cat" id="lista-cat-ingreso"></ul>
-      </div>
-    </div>
-  </section>
+      <ul class="lista-cat" id="lista-ahorros"></ul>
+      <p class="nota" id="nota-ahorro-ejemplo" hidden>Estas metas son ejemplos. Puedes quitarlas cuando quieras.</p>
+      <form id="form-ahorro" class="agregar-ahorro" novalidate>
+        <div class="campo">
+          <label for="nombre-ahorro">Nombre de la meta</label>
+          <input id="nombre-ahorro" type="text" maxlength="40" placeholder="Ej: Viaje a la playa" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="meta-ahorro">Meta en pesos (opcional)</label>
+          <input id="meta-ahorro" type="text" inputmode="numeric" placeholder="Ej: 1500000" autocomplete="off">
+        </div>
+        <button class="principal" type="submit">Crear meta</button>
+      </form>
+      <p class="estado" id="estado-ahorro" role="status"></p>
+    </section>
 
-  <!-- LISTA DE MOVIMIENTOS -->
-  <section class="card">
-    <div class="encabezado-lista">
-      <h2>Movimientos</h2>
-      <div id="zona-borrar"></div>
-    </div>
-    <p class="nota" id="nota-ejemplos" hidden>Estos son movimientos de ejemplo para que veas cómo funciona. Quítalos uno por uno o usa «Borrar todo».</p>
-    <ul class="gastos" id="lista"></ul>
-  </section>
+    <!-- FORMULARIO PARA ANOTAR UN MOVIMIENTO -->
+    <section class="card">
+      <h2>Anotar un movimiento</h2>
+      <div class="segmentos" id="segmentos" role="group" aria-label="Tipo de movimiento">
+        <button class="segmento" type="button" data-tipo="gasto" aria-pressed="true">Gasto</button>
+        <button class="segmento" type="button" data-tipo="ingreso" aria-pressed="false">Ingreso</button>
+      </div>
+      <form id="formulario" novalidate>
+        <div class="campos">
+          <div class="campo">
+            <label for="descripcion">Descripción</label>
+            <input id="descripcion" type="text" maxlength="80" placeholder="Ej: Almuerzo corrientazo" autocomplete="off">
+          </div>
+          <div class="campo">
+            <label for="valor">Valor en pesos</label>
+            <input id="valor" type="text" inputmode="numeric" placeholder="Ej: 16000" autocomplete="off">
+          </div>
+          <div class="campo">
+            <label for="categoria">Categoría</label>
+            <select id="categoria"></select>
+          </div>
+          <div class="campo">
+            <label for="cuenta-movimiento">Cuenta</label>
+            <select id="cuenta-movimiento"></select>
+          </div>
+          <button class="principal" type="submit">Agregar</button>
+        </div>
+        <p class="estado error" id="error" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- MIS CATEGORÍAS -->
+    <section class="card">
+      <h2>Mis categorías</h2>
+      <p class="sub">Crea las categorías que necesites para gastos e ingresos. Las de «Otros» siempre quedan.</p>
+      <form id="form-categoria" class="agregar-cat" novalidate>
+        <div class="campo">
+          <label for="nueva-categoria">Nombre de la categoría</label>
+          <input id="nueva-categoria" type="text" maxlength="30" placeholder="Ej: Gimnasio" autocomplete="off">
+        </div>
+        <div class="campo">
+          <label for="tipo-categoria">Es de</label>
+          <select id="tipo-categoria">
+            <option value="gasto">Gastos</option>
+            <option value="ingreso">Ingresos</option>
+          </select>
+        </div>
+        <button class="principal" type="submit">Crear categoría</button>
+      </form>
+      <p class="estado" id="estado-categoria" role="status"></p>
+      <div class="dos" id="listas-categorias">
+        <div>
+          <h3>Categorías de gastos</h3>
+          <ul class="lista-cat" id="lista-cat-gasto"></ul>
+        </div>
+        <div>
+          <h3>Categorías de ingresos</h3>
+          <ul class="lista-cat" id="lista-cat-ingreso"></ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================== PÁGINA: REPORTES (lo que se consulta) ===================== -->
+  <div class="vista" data-vista="reportes" hidden>
+
+    <!-- RESUMEN: se recalcula cada vez que agregas, quitas o cambias algo -->
+    <section class="card" aria-live="polite">
+      <h2>Resumen</h2>
+      <div class="resumen">
+        <div class="cifra ingresos">
+          <div class="etiqueta">Ingresos</div>
+          <strong id="total-ingresos">$ 0</strong>
+        </div>
+        <div class="cifra gastos">
+          <div class="etiqueta">Gastos</div>
+          <strong id="total-gastos">$ 0</strong>
+        </div>
+        <div class="cifra">
+          <div class="etiqueta">Balance</div>
+          <strong id="balance">$ 0</strong>
+        </div>
+      </div>
+      <div class="cuenta" id="conteo"></div>
+    </section>
+
+    <!-- DESGLOSE POR CATEGORÍA -->
+    <section class="card">
+      <h2>Desglose por categoría</h2>
+      <div class="dos">
+        <div>
+          <h3>Gastos</h3>
+          <div class="barra" id="barra-gastos" role="img" aria-label="Reparto de gastos por categoría"></div>
+          <ul class="leyenda" id="leyenda-gastos"></ul>
+        </div>
+        <div>
+          <h3>Ingresos</h3>
+          <div class="barra" id="barra-ingresos" role="img" aria-label="Reparto de ingresos por categoría"></div>
+          <ul class="leyenda" id="leyenda-ingresos"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORIAL DE MOVIMIENTOS -->
+    <section class="card">
+      <div class="encabezado-lista">
+        <h2>Movimientos</h2>
+        <div id="zona-borrar"></div>
+      </div>
+      <p class="nota" id="nota-ejemplos" hidden>Estos son movimientos de ejemplo para que veas cómo funciona. Quítalos uno por uno o usa «Borrar todo».</p>
+      <ul class="gastos" id="lista"></ul>
+    </section>
+  </div>
 </div>
 
 <script>
@@ -667,7 +697,23 @@
   }
 
   // =====================================================
-  // 4. DIBUJAR: toma los datos y arma lo que ves en pantalla
+  // 4. PÁGINAS: muestra Inicio o Reportes según el enlace (#inicio o #reportes)
+  // =====================================================
+  function mostrarPagina() {
+    const destino = location.hash === '#reportes' ? 'reportes' : 'inicio';
+    document.querySelectorAll('[data-vista]').forEach((vista) => {
+      vista.hidden = vista.dataset.vista !== destino;
+    });
+    document.querySelectorAll('[data-destino]').forEach((enlace) => {
+      if (enlace.dataset.destino === destino) enlace.setAttribute('aria-current', 'page');
+      else enlace.removeAttribute('aria-current');
+    });
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', mostrarPagina);
+
+  // =====================================================
+  // 5. DIBUJAR: toma los datos y arma lo que ves en pantalla
   // =====================================================
   function dibujar() {
     const totalGastos = sumar('gasto');
@@ -821,7 +867,7 @@
   function dibujarListaMovimientos() {
     const ordenados = [...movimientos].sort((a, b) => b.fecha.localeCompare(a.fecha));
     if (ordenados.length === 0) {
-      $('lista').innerHTML = '<li class="vacio">Aún no hay movimientos. Anota el primero en el formulario de arriba.</li>';
+      $('lista').innerHTML = '<li class="vacio">Aún no hay movimientos. Anótalos en la página de Inicio.</li>';
       return;
     }
     $('lista').innerHTML = ordenados.map((m) => {
@@ -905,7 +951,7 @@
   }
 
   // =====================================================
-  // 5. ACCIONES: lo que pasa cuando haces clic
+  // 6. ACCIONES: lo que pasa cuando haces clic
   // =====================================================
 
   // Cambiar entre Gasto e Ingreso: el menú de categorías cambia con él
@@ -1185,7 +1231,7 @@
   });
 
   // =====================================================
-  // 6. ARRANQUE: lo primero que se ejecuta al abrir la página
+  // 7. ARRANQUE: lo primero que se ejecuta al abrir la página
   // =====================================================
   categorias = cargarCategorias();
   cuentas = cargarCuentas();
@@ -1206,8 +1252,10 @@
   const guardadosAhorros = leer(CLAVE_AHORROS);
   ahorros = Array.isArray(guardadosAhorros) ? guardadosAhorros : ahorrosDeEjemplo();
 
-  // Quitar las categorías que se probaron antes y que ya no existen, si no tienen movimientos
+  // Quitar las categorías de prueba que ya no existen, si no tienen movimientos
   categorias = categorias.filter((c) => !['deudas', 'ahorro'].includes(c.id) || movimientos.some((m) => m.cat === c.id));
   movimientos.forEach((m) => { if (!categoriaPorId(m.cat)) m.cat = cajonDeRespaldo(m.tipo); });
+
   dibujar();
+  mostrarPagina();
 </script>
